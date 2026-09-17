@@ -1,0 +1,170 @@
+# config/config.yaml --- single source of truth for every parameter.
+#
+# RULES (see docs/methods.md)
+#   * No magic numbers in code. Every tunable lives here.
+#   * Values marked PLACEHOLDER are NOT decided yet. The comment names the
+#     stage that decides each one. Do not treat a PLACEHOLDER as a result.
+#   * Every threshold must be cited, or justified and given a sensitivity
+#     test, and logged in docs/decisions.md.
+#   * Pipeline parameters are tuned only on synthetic validation and the
+#     pilot visual inspection, then frozen at the git tag v1.0-pipeline.
+#     After the freeze a definition changes only with explicit approval.
+#
+# Structure fixed at project setup; values are filled in as each stage is completed.
+
+meta:
+  config_version: 0                 # bump on every edit after v1.0-pipeline. Set during: project setup
+  frozen: false                     # set true at the v1.0-pipeline tag. Set during: pilot run
+
+# --------------------------------------------------------------------------
+# paths --- all relative to the repository root. Set during: project setup
+# --------------------------------------------------------------------------
+paths:
+  root: "."
+  data_external: "data/external"    # downloaded catalogues (GZ2, SDSS, Gaia)
+  data_raw: "data/raw"              # cutouts + sigma maps + manifest; READ-ONLY once written
+  data_interim: "data/interim"      # masks, background models, centres, geometry
+  data_processed: "data/processed"  # master catalogue, samples, profiles, summaries
+  results_tables: "results/tables"
+  results_figures: "results/figures"
+  results_validation: "results/validation"
+  logs: "logs"
+  gaia_cache: "data/external/gaia"  # Gaia DR3 query cache. Used during: preprocessing
+
+# --------------------------------------------------------------------------
+# sdss --- survey, imaging and server etiquette
+# --------------------------------------------------------------------------
+sdss:
+  data_release: 17                  # astroquery SDSS.query_sql(data_release=17). Set during: catalogue build
+  pixel_scale_arcsec: 0.396         # nominal SDSS scale; CONFIRM against the WCS. Used during: image acquisition, geometry
+  band_primary: "r"                 # r first. Set during: project setup / image acquisition
+  bands_secondary: ["i", "g"]       # i second, g later. Set during: image acquisition
+  frame_url_pattern: "PLACEHOLDER"  # DR17 frame URL template; verify one URL by hand. Set during: image acquisition
+  expected_rerun: 301               # check this holds for our rows. Set during: image acquisition
+  cutout_size_r90_factor: "PLACEHOLDER"   # stamp half-size in units of petroR90_r. Set during: image acquisition
+  cutout_size_min_px: "PLACEHOLDER"       # floor on the stamp size. Set during: image acquisition
+  keep_frames: false                # delete full frames after cutting (disk is tight). Set during: project setup
+  max_requests_per_second: 2        # server etiquette for SDSS, Gaia and VizieR. Set during: project setup
+  download_timeout_s: 60            # Set during: image acquisition
+  download_retries: 4               # retries with exponential backoff. Set during: image acquisition
+  download_backoff_s: 2.0           # base of the exponential backoff. Set during: image acquisition
+  min_free_disk_gb: 5.0             # abort any bulk download below this. Set during: project setup
+
+# --------------------------------------------------------------------------
+# sample --- selection cuts and the sample ramp
+# --------------------------------------------------------------------------
+sample:
+  ramp: [20, 100, 500]              # pilot -> mid -> final. Do NOT exceed 500. Set during: project setup
+  random_seed: 20261208             # fixed seed for every random draw. Set during: project setup
+  gz2_table: "zoo2MainSpecz"        # Willett et al. (2013) main sample. Set during: catalogue build
+  gz2_debiased_source: "PLACEHOLDER"      # Hart et al. (2016) debiased catalogue. Set during: catalogue build
+  p_disk_min: "PLACEHOLDER"         # minimum debiased disk/features vote fraction. Set during: sample selection
+  p_edge_on_max: "PLACEHOLDER"      # reject edge-on, where deprojection breaks. Set during: sample selection
+  axis_ratio_min: "PLACEHOLDER"     # q = b/a floor, i.e. an inclination ceiling. Set during: sample selection
+  axis_ratio_max: "PLACEHOLDER"     # q ceiling, if a face-on cut is needed at all. Set during: sample selection
+  redshift_min: "PLACEHOLDER"       # Set during: sample selection
+  redshift_max: "PLACEHOLDER"       # Set during: sample selection
+  petroR90_r_min_arcsec: "PLACEHOLDER"    # angular-size floor, set by the PSF. Set during: sample selection
+  petroR50_r_min_arcsec: "PLACEHOLDER"    # Set during: sample selection
+  petro_r_mag_max: "PLACEHOLDER"    # apparent-magnitude limit. Set during: sample selection
+  gz2_min_votes: "PLACEHOLDER"      # minimum classification count. Set during: sample selection
+  exclude_flags: "PLACEHOLDER"      # SDSS photo flags to reject, e.g. saturation. Set during: sample selection
+
+# --------------------------------------------------------------------------
+# preprocessing --- background, masks, centre
+# --------------------------------------------------------------------------
+preprocessing:
+  background:
+    model: "plane"                  # "plane" (default) or "constant". Set during: preprocessing
+    exclude_r90_factor: 1.5         # f_bg: exclude an ellipse of f_bg * R90 around the target; start at 1.5. Set during: preprocessing
+    sigma_clip_sigma: "PLACEHOLDER" # Set during: preprocessing
+    sigma_clip_maxiters: "PLACEHOLDER"      # Set during: preprocessing
+    min_background_pixels: "PLACEHOLDER"    # refuse to fit below this. Set during: preprocessing
+  masking:
+    smooth_fwhm_px: "PLACEHOLDER"   # light smoothing before segmentation. Set during: preprocessing
+    detect_threshold_sigma: "PLACEHOLDER"   # photutils detection threshold. Set during: preprocessing
+    detect_npixels: "PLACEHOLDER"   # minimum connected pixels. Set during: preprocessing
+    deblend_nlevels: "PLACEHOLDER"  # Set during: preprocessing
+    deblend_contrast: "PLACEHOLDER" # Set during: preprocessing
+    n_dilate_px: "PLACEHOLDER"      # dilation of non-target segments. Set during: preprocessing
+    gaia:
+      enabled: true                 # mask foreground stars projected on the disk. Set during: preprocessing
+      search_radius_factor: "PLACEHOLDER"   # in units of the cutout half-size. Set during: preprocessing
+      parallax_over_error_min: 3.0  # treat a Gaia source as a star above this. Set during: preprocessing
+      pm_significance_min: 5.0      # proper-motion significance. Set during: preprocessing
+      star_mask_radius_mode: "PLACEHOLDER"  # how the mask radius scales with Gaia G mag. Set during: preprocessing
+      flag_hii_candidates: true     # list them, never auto-mask bright HII regions. Set during: preprocessing
+  centering:
+    method: "nucleus_first_moment"  # Reichard et al. (2008). NEVER the global centroid. Set during: project setup
+    search_radius_arcsec: 2.0       # brightest pixel within ~2 arcsec of the catalogue position. Set during: preprocessing
+    moment_box_px: 3                # flux-weighted first moment in a 3x3 px box. Set during: preprocessing
+    smooth_fwhm_px: "PLACEHOLDER"   # smoothing of the inner region first. Set during: preprocessing
+    max_offset_arcsec: "PLACEHOLDER"        # flag a galaxy above this catalogue offset. Set during: preprocessing
+
+# --------------------------------------------------------------------------
+# geometry --- PA, q, inclination, deprojection
+# --------------------------------------------------------------------------
+geometry:
+  q0: "PLACEHOLDER"                 # intrinsic disk thickness in cos^2 i = (q^2-q0^2)/(1-q0^2). Cite it. Set during: geometry
+  outer_r90_factor: "PLACEHOLDER"   # f_geo: fit PA and q only at R above f_geo * R90. Set during: geometry
+  method: "PLACEHOLDER"             # "isophote" or "second_moments"; the other is the cross-check. Set during: geometry
+  isophote:
+    step: "PLACEHOLDER"             # photutils.isophote.Ellipse radial step. Set during: geometry
+    min_snr_per_isophote: "PLACEHOLDER"     # Set during: geometry
+  inclination_max_deg: "PLACEHOLDER"        # reject or flag above this inclination. Set during: geometry
+  pa_q_tolerance_vs_sdss: "PLACEHOLDER"     # flag disagreement with expPhi_r / expAB_r. Set during: geometry
+  exp_rad_to_h: 1.678               # h = expRad_r / 1.678, since expRad is a half-light radius. Set during: project setup
+
+# --------------------------------------------------------------------------
+# fourier --- the decomposition and the summary statistics
+# --------------------------------------------------------------------------
+fourier:
+  m_max: "PLACEHOLDER"              # highest mode fitted per annulus. Set during: Fourier decomposition
+  convention: "one_sided_cosine"    # a_m = A_m/A0; I = I0[1 + eps cos phi] gives a_1 = eps. Set during: project setup
+  annuli:
+    r_min_mode: "PLACEHOLDER"       # inner radius rule, tied to the PSF. Set during: Fourier decomposition
+    r_max_mode: "PLACEHOLDER"       # outer radius rule, tied to S/N or R90. Set during: Fourier decomposition
+    spacing: "PLACEHOLDER"          # "linear" or "log" in deprojected R. Set during: Fourier decomposition
+    width_px: "PLACEHOLDER"         # annulus width. Set during: Fourier decomposition
+    n_annuli: "PLACEHOLDER"         # Set during: Fourier decomposition
+  min_pixels_per_annulus: "PLACEHOLDER"     # otherwise the annulus is invalid. Set during: Fourier decomposition
+  min_azimuthal_coverage: "PLACEHOLDER"     # unmasked fraction of the annulus required. Set during: Fourier decomposition
+  min_snr_per_annulus: "PLACEHOLDER"        # Set during: Fourier decomposition
+  metrics:
+    a1_primary_range: ["R50", "R90"]        # primary statistic, Reichard et al. (2008). Set during: project setup
+    a1_secondary_range_h: [1.5, 2.5]        # Rix and Zaritsky (1995) line of work. Set during: project setup
+    min_valid_annulus_fraction: "PLACEHOLDER"       # otherwise NaN with a reason code. Set during: Fourier decomposition
+    bar_phase_tolerance_deg: "PLACEHOLDER"  # phase constancy defining the bar length. Set during: Fourier decomposition
+    bar_a2_drop_fraction: "PLACEHOLDER"     # the a2 fall-off that ends the bar. Set during: Fourier decomposition
+
+# --------------------------------------------------------------------------
+# validation --- synthetic tests and Monte Carlo errors
+# --------------------------------------------------------------------------
+validation:
+  n_synthetic: "PLACEHOLDER"        # mock galaxies per test grid. Set during: validation
+  synthetic_seed: 20261208          # Set during: project setup
+  psf_fwhm_arcsec: "PLACEHOLDER"    # PSF used in mocks; take the real distribution from Field. Set during: validation
+  recovery_tolerance_a1: "PLACEHOLDER"      # pass/fail tolerance on recovered a_1. Set during: validation
+  recovery_tolerance_a2: "PLACEHOLDER"      # pass/fail tolerance on recovered a_2. Set during: validation
+  monte_carlo:
+    n_mc: 50                        # realisations per galaxy; start at 50. Set during: pilot run
+    perturb_noise: true             # pixel noise from the sigma map. Set during: pilot run
+    perturb_centre: true            # the centre, within sigma_c. Set during: pilot run
+    perturb_geometry: true          # q and PA, within their uncertainties. Set during: pilot run
+    perturb_background: true        # the plane plus/minus its residual, or the constant. Set during: pilot run
+  n_workers: 4                      # at most 4 on the laptop; more only on AWS. Set during: project setup
+
+# --------------------------------------------------------------------------
+# stats --- hypothesis tests
+# --------------------------------------------------------------------------
+stats:
+  n_bootstrap: 5000                 # at least 5000 galaxy resamples. Set during: statistical analysis
+  n_permutations: "PLACEHOLDER"     # for the permutation p-values. Set during: statistical analysis
+  bootstrap_perturbs_measurements: true     # resample galaxies AND perturb within errors. Set during: statistical analysis
+  ci_level: 0.68                    # report a 68 per cent interval unless stated otherwise. Set during: statistical analysis
+  alpha: "PLACEHOLDER"              # significance level. Set during: statistical analysis
+  multiple_comparison_correction: "PLACEHOLDER"     # the analysis plan fixes the test list. Set during: research design / statistical analysis
+  matching:
+    variables: ["log_mstar", "z", "q"]      # mass-matched controls. Set during: statistical analysis
+    caliper: "PLACEHOLDER"          # nearest-neighbour caliper. Set during: statistical analysis
+  random_seed: 20261208             # Set during: project setup

@@ -1,0 +1,67 @@
+# --- data: never committed (see data/README.md for provenance) -------------
+data/**
+!data/
+!data/**/
+!data/README.md
+!data/**/README.md
+!data/**/.gitkeep
+
+# --- environment -----------------------------------------------------------
+.venv/
+venv/
+env/
+
+# --- Python caches and build artefacts -------------------------------------
+__pycache__/
+*.py[cod]
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# --- logs ------------------------------------------------------------------
+logs/*.log
+logs/*.log.*
+!logs/.gitkeep
+
+# --- astronomy data files, wherever they land ------------------------------
+*.fits
+*.fits.gz
+*.fits.bz2
+*.fit
+*.fz
+
+# tabular data dumps under data/ only; results/tables may hold small CSVs
+data/**/*.parquet
+data/**/*.feather
+data/**/*.hdf5
+data/**/*.h5
+
+# --- notebooks -------------------------------------------------------------
+.ipynb_checkpoints/
+**/.ipynb_checkpoints/
+
+# --- credentials: never in the repo ----------------------------------------
+*.pem
+*.key
+.env
+.env.*
+credentials
+credentials.*
+aws_credentials*
+
+# --- editors and OS --------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
