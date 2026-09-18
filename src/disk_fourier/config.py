@@ -85,7 +85,7 @@ class Config:
         if node == PLACEHOLDER:
             raise PlaceholderError(
                 f"{dotted_key!r} is still {PLACEHOLDER} in {self.path.name}; "
-                "the comment beside it names the prompt that decides it"
+                "the comment beside it names the stage that decides it"
             )
         return node
 
