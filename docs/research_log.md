@@ -77,3 +77,74 @@ run, and the entry must name the script or table it came from.
   fix the hypothesis list before any data is touched.
 
 **Commit.** see `git log`
+
+---
+
+## 2026-09-19 — Research design, methods and derivation tests
+
+**Done.**
+- Verified every entry in `docs/literature.md` tagged as required reading or as
+  a method source: arXiv metadata through the arXiv API, and journal, volume,
+  pages and year through CrossRef DOI records. Six journal references were
+  wrong or incomplete and are now fixed.
+- Read the defining Fourier equation out of each method paper and wrote the
+  result up as a normalisation audit. This was the thing I was most worried
+  about, because amplitude conventions differ by factors of two.
+- Wrote `docs/analysis_plan.md` as a dated pre-registration: five hypotheses,
+  each with its variables, sample, test, and what would support **and** refute
+  it; the Galaxy Zoo gating thresholds; the controls; and the exploratory list
+  kept separate.
+- Wrote `docs/methods.md` as the authoritative, self-contained methods
+  statement, with the derivations worked through rather than asserted.
+- Recorded ten research-design decisions (RD1-RD10) and one amendment (D004a)
+  in `docs/decisions.md`.
+- Added `tests/test_derivations.py`: 73 tests covering the centring
+  derivation, the noise identity, the analytic bias corrections and the
+  pitch-angle relation, with seeded Monte Carlo and tolerances derived from the
+  algebra.
+
+**Found.**
+- Every method paper whose defining equation could be read uses the same
+  one-sided cosine convention this project uses, so no factor-of-two conversion
+  is needed for them. Two exceptions: Reichard et al. (2008) never state their
+  normalisation (it is inferred from a parameter count, 11 free parameters in
+  12 azimuthal bins), and Rix & Zaritsky (1995) cannot be checked at all
+  because the only available scan has no text layer.
+- No verified source exists for the `q0 = 0.2` I had assumed. Favaro et al.
+  (2024) measure `<c/a> = 0.124 +/- 0.033` on 133 edge-on S4G spirals, which is
+  the population our comparison samples come from, so `q0 = 0.124` is now the
+  adopted value (RD1).
+- Deprojection must divide the minor-axis coordinate by the **observed** axis
+  ratio `q`, not by `cos i`. With `q0 = 0.124` the two differ by 4.4% at
+  `b/a = 0.4`, and the residual is an uncorrected ellipticity that feeds
+  straight into `A2_norm` (RD10, `tests/test_derivations.py`).
+- Neither analytic noise-bias correction is usable as the primary treatment.
+  The Reichard et al. (2008) correction removes 1.6-7.9% of the bias over
+  `A_true = 0.02-0.10`; the per-annulus `sqrt(A^2 - 2 sigma^2)` form
+  overcorrects by 206% at `A_true = 0.10`. The null is therefore calibrated
+  empirically on symmetric mocks (RD8).
+- **My m = 2 centring expression was wrong**, and the new tests caught it.
+  Dropping the `(delta^2/2R) sin^2(phi)` term in the radius expansion removes
+  m = 2 power at the same order as the Bessel term it keeps. The correct result
+  is `A2_norm = 2 I_2(eps)/I_0(eps) + delta^2/(4 R h)`, so the Bessel-only
+  expression is 10% low at `R = 10h`. The m = 1 result is unaffected, because
+  the dropped term has no m = 1 content — which is also why `A1_norm ~ delta/h`
+  survives to within 0.2% even at `R = 0.5h`.
+- A centring error contaminates m = 1 at first order and m = 2 only at second
+  order. Lopsidedness is the fragile measurement; the bar measurement is
+  comparatively forgiving.
+
+**Open issues / uncertain.**
+- Still no data of any kind, and no pipeline code beyond configuration.
+- Four decided values are not yet written into `config/config.yaml`:
+  `geometry.q0`, `sdss.band_primary`, `sample.axis_ratio_min` and
+  `fourier.metrics.bar_phase_tolerance_deg`. Listed at the bottom of
+  `docs/decisions.md`.
+- Rudnick & Rix (1998) is missing from the literature list but is the source
+  Reichard et al. cite for the noise-bias correction. Verify and add it.
+- The inclination and resolution cuts are provisional. They are meant to be set
+  by the synthetic experiments, not by citation.
+
+**Next.**
+- Build the synthetic galaxy generator, with the exact input truth retained so
+  recovery can be measured automatically.
