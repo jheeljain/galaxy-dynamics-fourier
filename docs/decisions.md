@@ -46,18 +46,26 @@ research design, it means **RD6**, **RD7**, **RD8** below.
 | RD9 | 2026-09-18 | Canonical symbol and column names: `A0`, `A1_cos`, `A1_sin`, `A1 = hypot(A1_cos, A1_sin)`, `A1_norm = A1/A0` (and the same for m = 2) | the earlier convention, in which `A_m` denoted the resultant and lowercase `a_m` the normalised amplitude; a notation in which `A_m` denotes the cosine coefficient and `C_m` the resultant | three different meanings of the bare symbol `A_1` were in circulation, one of which makes `A_1/A_0` mean cosine-coefficient-over-mean rather than the normalised amplitude. The submitted abstract writes the normalised amplitude as `A_1/A_0`, and these names are the only set under which that is literally true. **No mathematics changes; D002 stays frozen** | the submitted GEDS-II abstract; D002 | n/a (naming) - but every table column and figure axis must use these names verbatim | adopted |
 | RD10 | 2026-09-18 | Deprojection divides the minor-axis coordinate by the **observed axis ratio q**, not by `cos i` | divide by `cos i` | mapping an observed isophote of semi-axes `(a, qa)` onto a circle of radius `a` requires dividing by `q`; that is what "deproject" means geometrically. `cos i` is a *physical* inclination derived from `q` **and** `q0`, and with `q0 = 0.124` (RD1) the two differ by 1.4% at q = 0.6 and **4.4% at q = 0.4**, the RD4 boundary. The residual is an uncorrected ellipticity, which leaks directly into `A2_norm` - the same failure mode as a round bulge faking m = 2. The two agree only for `q0 = 0` | geometry; consistency with RD1 | with `q0 = 0` the two prescriptions coincide, so the RD1 sensitivity test at `q0 = 0` also bounds this choice | adopted |
 
-## Undecided (PLACEHOLDER in config)
+## Values written into the configuration
 
-55 values in `config/config.yaml` are still `PLACEHOLDER`. Each carries a
-comment naming the stage that decides it. Every one of them needs a row above
-before it is used.
+The decisions above are now in `config/config.yaml`, which hashes to
+`3678b42fc8ed`:
 
-**Now decided above but not yet written into `config/config.yaml`** (the config
-still holds the setup-time defaults, and nothing reads these values yet):
-
-| config key | current value | RD row | value it should take |
+| config key | value | row | source |
 |---|---|---|---|
-| `geometry.q0` | `PLACEHOLDER` | RD1 | `0.124` |
-| `sdss.band_primary` | `"r"` | RD3 | `"i"` |
-| `sample.axis_ratio_min` | `PLACEHOLDER` | RD4 | `0.4` (provisional) |
-| `fourier.metrics.bar_phase_tolerance_deg` | `PLACEHOLDER` | see docs/methods.md sec. 6 | `20` (Aguerri et al. 2009) |
+| `geometry.q0` | `0.124` | RD1 | Favaro et al. (2024), ApJ 978, 63 |
+| `sdss.band_primary` | `"i"` | RD3 | Reichard et al. (2008); Saha et al. (2026) |
+| `sdss.bands_secondary` | `["r", "g"]` | RD3 | follows from RD3: with i primary, r becomes the band-consistency check, so it moves into the secondary list. Leaving `["i", "g"]` would have listed i twice |
+| `sample.axis_ratio_min` | `0.4` | RD4 | Reichard et al. (2008). **Provisional** -- the synthetic inclination experiment replaces it |
+| `fourier.metrics.bar_phase_tolerance_deg` | `20` | docs/methods.md sec. 6 | Aguerri et al. (2009), tuned by them on artificial galaxies |
+
+`q0` is used **only** for the physical inclination. Deprojection divides by the
+observed axis ratio `q` (RD10), never by `cos i`; the configuration comment
+says so beside the value, because that is the easiest place to get it wrong.
+
+## Still undecided (PLACEHOLDER in config)
+
+52 values in `config/config.yaml` remain `PLACEHOLDER`. Each carries a comment
+naming the stage that decides it, and `Config.get` raises rather than
+returning one, so an undecided parameter cannot reach a result. Every one of
+them needs a row above before it is used.

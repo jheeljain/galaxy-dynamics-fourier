@@ -37,8 +37,8 @@ paths:
 sdss:
   data_release: 17                  # astroquery SDSS.query_sql(data_release=17). Set during: catalogue build
   pixel_scale_arcsec: 0.396         # nominal SDSS scale; CONFIRM against the WCS. Used during: image acquisition, geometry
-  band_primary: "r"                 # r first. Set during: project setup / image acquisition
-  bands_secondary: ["i", "g"]       # i second, g later. Set during: image acquisition
+  band_primary: "i"                 # RD3: i traces the old stellar population and is least affected by dust and young clumps
+  bands_secondary: ["r", "g"]       # RD3: r is the band-consistency check (Reichard et al. 2008 find |A1(r)-A1(i)| < 0.04); g later
   frame_url_pattern: "PLACEHOLDER"  # DR17 frame URL template; verify one URL by hand. Set during: image acquisition
   expected_rerun: 301               # check this holds for our rows. Set during: image acquisition
   cutout_size_r90_factor: "PLACEHOLDER"   # stamp half-size in units of petroR90_r. Set during: image acquisition
@@ -60,7 +60,7 @@ sample:
   gz2_debiased_source: "PLACEHOLDER"      # Hart et al. (2016) debiased catalogue. Set during: catalogue build
   p_disk_min: "PLACEHOLDER"         # minimum debiased disk/features vote fraction. Set during: sample selection
   p_edge_on_max: "PLACEHOLDER"      # reject edge-on, where deprojection breaks. Set during: sample selection
-  axis_ratio_min: "PLACEHOLDER"     # q = b/a floor, i.e. an inclination ceiling. Set during: sample selection
+  axis_ratio_min: 0.4               # RD4 PROVISIONAL: matches Reichard et al. (2008); replace with the value the inclination experiment justifies
   axis_ratio_max: "PLACEHOLDER"     # q ceiling, if a face-on cut is needed at all. Set during: sample selection
   redshift_min: "PLACEHOLDER"       # Set during: sample selection
   redshift_max: "PLACEHOLDER"       # Set during: sample selection
@@ -105,7 +105,8 @@ preprocessing:
 # geometry --- PA, q, inclination, deprojection
 # --------------------------------------------------------------------------
 geometry:
-  q0: "PLACEHOLDER"                 # intrinsic disk thickness in cos^2 i = (q^2-q0^2)/(1-q0^2). Cite it. Set during: geometry
+  q0: 0.124                         # RD1: <c/a> of 133 edge-on S4G spirals, Favaro et al. (2024) ApJ 978, 63. Sensitivity: 0 and 0.2
+                                    # Used ONLY for the physical inclination. Deprojection divides by the observed q (RD10), never by cos i
   outer_r90_factor: "PLACEHOLDER"   # f_geo: fit PA and q only at R above f_geo * R90. Set during: geometry
   method: "PLACEHOLDER"             # "isophote" or "second_moments"; the other is the cross-check. Set during: geometry
   isophote:
@@ -134,7 +135,7 @@ fourier:
     a1_primary_range: ["R50", "R90"]        # primary statistic, Reichard et al. (2008). Set during: project setup
     a1_secondary_range_h: [1.5, 2.5]        # Rix and Zaritsky (1995) line of work. Set during: project setup
     min_valid_annulus_fraction: "PLACEHOLDER"       # otherwise NaN with a reason code. Set during: Fourier decomposition
-    bar_phase_tolerance_deg: "PLACEHOLDER"  # phase constancy defining the bar length. Set during: Fourier decomposition
+    bar_phase_tolerance_deg: 20             # Aguerri et al. (2009): m=2 phase constant to within 20 deg across the bar region
     bar_a2_drop_fraction: "PLACEHOLDER"     # the a2 fall-off that ends the bar. Set during: Fourier decomposition
 
 # --------------------------------------------------------------------------
