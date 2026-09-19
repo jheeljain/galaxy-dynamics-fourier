@@ -148,3 +148,62 @@ run, and the entry must name the script or table it came from.
 **Next.**
 - Build the synthetic galaxy generator, with the exact input truth retained so
   recovery can be measured automatically.
+
+---
+
+## 2026-09-20 — Configuration values and the synthetic galaxy generator
+
+**Done.**
+- Wrote the four already-recorded decisions into `config/config.yaml`:
+  `geometry.q0 = 0.124`, `sdss.band_primary = i`, `sample.axis_ratio_min = 0.4`
+  (provisional) and `fourier.metrics.bar_phase_tolerance_deg = 20`. Also moved
+  r into `bands_secondary`, which follows from the band change. Configuration
+  now hashes to `3678b42fc8ed`, with 52 values still undecided.
+- Built `src/disk_fourier/synthetic.py`: exponential disk with injected m = 1
+  and m = 2 at arbitrary phase, projection, centre placement, Gaussian or
+  supplied PSF, sky and shot noise, point-source and extended contaminants,
+  and mask construction from the recorded truth. Nothing has a physically
+  motivated default, because the ranges worth sweeping should come from the
+  real sample rather than from me.
+- Added `tests/test_synthetic.py`, 56 tests. 182 in total now, all passing,
+  identical across repeated runs.
+
+**Found.**
+- The generator recovers injected amplitudes to better than 2e-4 in `A1_norm`
+  across axis ratios 1.0 to 0.4, so the closed-form truth holds in practice as
+  well as on paper.
+- **A sampling systematic worth knowing about before choosing annuli.** A
+  disk-plane annulus of width w spans only `q w` image pixels along the minor
+  axis. At `q = 0.4` a 4 px annulus is therefore badly undersampled near the
+  minor axis, and the `A2_norm` error grows to 9.5e-3 against 2.4e-3 for a 2 px
+  annulus; at `q = 1` both stay near 1e-3. `A1_norm` is an order of magnitude
+  more robust throughout. The mock's truth is exact, so this is purely a
+  measurement effect, and it argues for narrow annuli. Recorded in
+  `docs/methods.md` section 5.3 with the numbers.
+- Two of my own assumptions were wrong and the tests caught both. I had
+  asserted that `|a1| + |a2| < 1` is required for the model to stay positive;
+  it is sufficient but not necessary, since the modes can partly cancel
+  (`a1 = 0.8, a2 = 0.5` has a minimum of 0.34). And I had asserted that the
+  corner of an 81-pixel frame would be sky-dominated at `i0 = 100`, `h = 10`;
+  the disk still contributes there and shot noise is four times the sky term.
+  The positivity check is now grid-independent, and the noise test compares
+  against a noiseless twin instead of guessing.
+
+**Open issues / uncertain.**
+- Still no real data. The mocks are structurally right but not yet
+  photometrically SDSS-like: the PSF width distribution and the per-pixel noise
+  parameters have to come from the `Field` table, so `validation.psf_fwhm_arcsec`
+  stays undecided on purpose.
+- The mocks assume an infinitesimally thin disk, so they cannot test
+  thick-disk deprojection error. Parameterising by observed `q` rather than by
+  inclination keeps that limitation out of the inclination experiment, but it
+  does not remove it.
+- The empirical null of RD8 can be built and tested now, but cannot be
+  computed until there are real galaxies to match in signal-to-noise,
+  resolution, masked fraction and inclination.
+
+**Next.**
+- The Fourier measurement engine, returning the per-annulus profile table with
+  uncertainties and pixel counts. It must be cross-checked against the
+  independent reference fit already in `tests/test_derivations.py`, never
+  against itself.
