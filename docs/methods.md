@@ -433,26 +433,59 @@ Reichard et al. (2008) used logarithmic bins with the innermost no smaller than
 1.0 px, Zaritsky et al. (2013) stepped by 2 px, Saha et al. (2026) used 1-px
 rings, so there is no single inherited answer.
 
-**Narrow annuli are already indicated, for a reason specific to inclined
-disks.** A disk-plane annulus of width `w` spans only `q w` image pixels along
-the minor axis, so at low `q` a wide annulus is sampled unevenly in azimuth —
-densely near the major axis, sparsely near the minor axis. `A2_norm` is the
-mode most sensitive to exactly that asymmetry, because a major/minor sampling
-imbalance is indistinguishable from a residual ellipticity. Measured on
-noiseless mocks with `h = 14 px` at `R = 2h`
-(`tests/test_synthetic.py::test_m2_recovery_degrades_with_annulus_width_at_low_axis_ratio`):
+**The annulus width is a trade-off with no single right answer, and the
+dependence is not monotonic.** A disk-plane annulus of width `w` spans only
+`q w` image pixels along the minor axis, so at low `q` the azimuthal sampling
+becomes uneven -- dense near the major axis, sparse near the minor axis.
+`A2_norm` is the mode most sensitive to exactly that asymmetry, because a
+major/minor sampling imbalance is indistinguishable from a residual
+ellipticity. Two competing effects set the width:
+
+- **too wide** and the radial gradient of the disk inside the annulus leaks
+  into the azimuthal fit;
+- **too narrow** and the annulus falls below a pixel along the minor axis, the
+  pixel count collapses, and the sampling imbalance worsens.
+
+Both were measured on noiseless mocks with exact truth, so every number below
+is measurement error and none of it is model mismatch.
+
+At a **single radius**, `R = 2h` with `h = 14 px`
+(`tests/test_synthetic.py::test_wider_annuli_are_worse_at_fixed_radius`):
 
 | q | annulus width | `A1_norm` error | `A2_norm` error |
 |---|---|---|---|
 | 1.0 | 2 px | 2e-5 | 1.0e-3 |
 | 1.0 | 4 px | <1e-5 | 1.2e-3 |
 | 0.4 | 2 px | 1.8e-4 | 2.4e-3 |
-| 0.4 | 4 px | 1.2e-3 | **9.5e-3** |
+| 0.4 | 4 px | 1.2e-3 | 9.5e-3 |
 
-So the bias is a factor of four worse at `q = 0.4` with a 4 px annulus than
-with a 2 px one, while `A1_norm` stays an order of magnitude more robust
-throughout. This is a pure sampling effect — the mock's truth is exact — and it
-is one of the systematics the annulus width must be chosen against.
+Across a **whole profile**, 0.8h to 3.0h, where the inner annuli have far fewer
+pixels (`tests/test_fourier.py::test_annulus_width_dependence_is_not_monotonic`):
+
+| q | annulus width | max `A1_norm` error | max `A2_norm` error |
+|---|---|---|---|
+| 1.0 | 3.1 px | 1.7e-5 | 5.5e-4 |
+| 1.0 | 1.0 px | 5.4e-5 | 5.0e-4 |
+| 0.7 | 1.5 px | 8.0e-4 | 5.3e-3 |
+| 0.7 | 1.0 px | 1.3e-3 | 1.07e-2 |
+| 0.4 | 3.1 px | 8.3e-4 | 1.11e-2 |
+| 0.4 | 1.5 px | 9.4e-4 | 1.44e-2 |
+
+So at a fixed radius a wider annulus is worse, but across a profile a narrower
+one can be worse still, because the innermost annuli run out of pixels. An
+earlier draft of this section concluded from the first table alone that narrow
+annuli were indicated; the second table shows that was too strong, and the
+conclusion is withdrawn.
+
+What survives is robust and is what matters:
+
+1. `A1_norm` recovers to better than 2e-3 in every configuration tested, so
+   the lopsidedness measurement is not sensitive to this choice;
+2. `A2_norm` degrades by more than an order of magnitude as `q` falls, reaching
+   about 1e-2 at `q = 0.4` regardless of width, which is a systematic floor on
+   any bar measurement in an inclined disk;
+3. the width must be chosen by the resolution and inclination experiments,
+   jointly with the radial range, and not asserted in advance.
 
 Each annulus carries: number of unmasked pixels, fractional azimuthal coverage,
 largest contiguous azimuthal gap, and annulus S/N. An annulus failing any

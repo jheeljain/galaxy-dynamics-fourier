@@ -207,8 +207,15 @@ def test_recovered_amplitude_is_flat_with_radius():
     assert np.ptp(recovered) < 4e-3
 
 
-def test_m2_recovery_degrades_with_annulus_width_at_low_axis_ratio():
-    """A measured sampling systematic, recorded so it cannot regress silently.
+def test_wider_annuli_are_worse_at_fixed_radius():
+    """A measured sampling systematic at ONE radius, recorded as such.
+
+    Scope matters. This measures a single annulus at R = 2h, where a wider
+    annulus is unambiguously worse. It does **not** license the general
+    claim that narrower annuli are better: across a whole profile the inner
+    annuli run out of pixels and a narrower annulus can be worse still. See
+    `test_annulus_width_dependence_is_not_monotonic` in
+    `tests/test_fourier.py` and `docs/methods.md` section 5.3.
 
     A disk-plane annulus of width w spans only ``q * w`` image pixels along the
     minor axis, so at low q a narrow annulus is sub-pixel there and the
@@ -218,9 +225,9 @@ def test_m2_recovery_degrades_with_annulus_width_at_low_axis_ratio():
 
     Measured at h = 14 px, R = 2h: the A2 error grows from 2.4e-3 at width 2 px
     to 9.5e-3 at width 4 px when q = 0.4, while at q = 1 it stays near 1e-3 for
-    both. A1 is barely affected either way. This is an argument for narrow
-    annuli, and it is why the annulus width is fixed on mocks rather than
-    inherited from a paper.
+    both. A1 is barely affected either way. The width must be fixed on mocks
+    rather than inherited from a paper -- but jointly with the radial range,
+    because the trade-off reverses once the inner annuli run short of pixels.
 
     The assertions are on ordering and magnitude bands rather than on exact
     numbers, so the test guards the behaviour without pinning arithmetic noise.

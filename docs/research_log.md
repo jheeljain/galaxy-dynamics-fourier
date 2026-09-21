@@ -207,3 +207,67 @@ run, and the entry must name the script or table it came from.
   uncertainties and pixel counts. It must be cross-checked against the
   independent reference fit already in `tests/test_derivations.py`, never
   against itself.
+
+---
+
+## 2026-09-22 — The Fourier measurement engine
+
+**Done.**
+- Built `src/disk_fourier/fourier.py`: `fit_annulus` for a single annulus,
+  `annulus_edges` for linear or logarithmic binning, and `measure_profile` for
+  a whole galaxy. Returns `A0`, `Am_cos`, `Am_sin`, `Am`, `Am_norm`, phases,
+  uncertainties from the full fit covariance, pixel counts, azimuthal coverage,
+  largest contiguous gap, residual RMS and chi-square per degree of freedom.
+- Neither the annulus width nor the quality thresholds have defaults. The
+  caller must choose, because both are measured systematics.
+- Invalid annuli stay in the profile with NaN measurements and a reason string,
+  so a profile never silently shortens.
+- Added `tests/test_fourier.py`, 65 tests. 221 in total, all passing and
+  identical across runs.
+
+**Found.**
+- The engine agrees with the independent reference fit to round-off for
+  `m_max` = 1 to 6, including with a quarter and a half of the azimuth removed.
+  Two separately written implementations landing on the same answer through
+  non-orthogonal design matrices is the strongest check available here.
+- The reported uncertainty is the real one. On complete coverage the amplitude
+  error matches `sigma sqrt(2/N)` exactly, and it matches the scatter of 4000
+  seeded realisations to within five standard errors.
+- An azimuthal gap widens the error bar at **fixed pixel count**, so two
+  annuli with the same number of pixels are not equally informative. This is
+  the covariance term doing its job, and it is a concrete argument for
+  calibrating the detection null per galaxy rather than from a formula.
+- **A conclusion I put in `docs/methods.md` two commits ago was wrong, and is
+  now withdrawn in the document.** I had written that narrow annuli were
+  indicated, on the basis of two widths at one radius. Sweeping widths across a
+  whole profile shows the dependence is not monotonic: at an axis ratio of 0.4
+  the worst `A2_norm` error is 1.11e-2 with 3.1 px annuli and *worse*, 1.44e-2,
+  with 1.5 px annuli, because the innermost annuli run short of pixels. Two
+  effects compete and there is no general rule. Both tables are now in the
+  document with the reversal stated plainly.
+- What does survive: `A1_norm` recovers to better than 2e-3 in every
+  configuration tested, while `A2_norm` degrades by more than an order of
+  magnitude as the axis ratio falls, reaching about 1e-2 at 0.4 regardless of
+  width. That is a systematic floor on any bar measurement in an inclined disk,
+  and it is a property of the sampling, not of the mock, whose truth is exact.
+- A mode with no signal degrades gracefully without a special case. On a
+  constant annulus the amplitude comes back at round-off, its error stays
+  correct at `sigma sqrt(2/N)`, and the phase error exceeds a full turn by many
+  orders of magnitude because the first-order variance goes as `1/A^4`. That
+  is the honest report for a direction that was never measured.
+
+**Open issues / uncertain.**
+- Still no real data, and the engine has never seen a galaxy.
+- The annulus width, radial range and quality thresholds remain undecided on
+  purpose. They are now clearly joint choices, not independent ones, and the
+  resolution and inclination experiments have to set them together.
+- The engine assumes independent Gaussian pixel noise. Correlated noise, from
+  the background model or from a PSF wider than the annulus, is not represented
+  and is left to the per-galaxy Monte Carlo.
+- The `A2_norm` floor at low axis ratio may end up driving the inclination cut
+  harder than the citation-based value currently in the configuration.
+
+**Next.**
+- The validation experiments: centring, noise, inclination, resolution and
+  contamination, each producing a numerical summary table and a figure
+  reproducible from it.
