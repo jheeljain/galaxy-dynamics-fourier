@@ -271,3 +271,79 @@ run, and the entry must name the script or table it came from.
 - The validation experiments: centring, noise, inclination, resolution and
   contamination, each producing a numerical summary table and a figure
   reproducible from it.
+
+---
+
+## 2026-09-25 — The master catalogue
+
+**Done.**
+- Downloaded the Hart et al. (2016) debiased Galaxy Zoo 2 table and its column
+  notes, with URL, date, size and SHA-256 recorded in `data/README.md`.
+- Queried SDSS DR17, joining `zoo2MainSpecz` to `PhotoObj`, `SpecObj`,
+  `galSpecExtra` and `Field` server-side, under loose pre-cuts only.
+- Joined the two on `dr7objid` and derived the physical quantities, producing
+  `data/processed/master_catalog.parquet`, 54,219 rows x 125 columns.
+- Wrote `docs/gz2_columns.md` and `docs/master_catalog_columns.md`, the latter
+  generated from the saved table so it cannot drift out of step with it.
+- Added `tests/test_catalog.py`; 232 tests in total, all passing.
+- Diagnostic histograms in `results/figures/catalogues/`.
+
+**Found.**
+- Row counts: 239,695 in Hart16; 187,335 from the SDSS join alone; 55,520 after
+  the loose pre-cuts; 54,219 matched (97.66%), one-to-one on both identifiers.
+- **The Galaxy Zoo 2 table has six variants per answer, not four.** `_weight`
+  and `_weighted_fraction` also exist. The debiased fractions are used, the raw
+  ones kept for comparison, and the weighted pair ignored rather than mixed.
+- **There is no `dr8objid` in the Hart16 table.** Only `dr7objid`, so
+  `zoo2MainSpecz` is what bridges Galaxy Zoo to DR17 photometry.
+- **The conditionality of the decision tree is not a detail, it is most of the
+  sample.** `p_bar` is exactly zero for 22,232 galaxies (41%), and 96.7% of
+  those have fewer than 20 votes on the bar question -- median 3. They were
+  never asked. After the Willett et al. (2013) gate the sample is 16,081, only
+  4.4% are exactly zero, and the median `p_bar` rises from 0.120 to 0.304.
+- **A photometry failure mode that is not in any sentinel list.** 171 rows have
+  `M_r > -17`, and the most extreme all sit at `petroMag_r` = 24.80 to five
+  decimal places. These are not faint galaxies: they have R50 around 4 arcsec
+  and log M* of 9 to 10.5. The Petrosian magnitude has failed and returned a
+  fixed value. It needs an explicit cut at sample selection.
+- The largest object has R50 = 86.5 arcsec, giving a resolution parameter of
+  171, but log M* = 8.45. A 35 kpc half-light radius with 10^8.4 solar masses is
+  not self-consistent; it looks like a deblending failure. A handful of such
+  objects inflate the R50 and S tails.
+- True sentinels converted to NaN: 341 in `sfr_tot_p50`, 619 in
+  `specsfr_tot_p50`, 1 in `expPhi_r`.
+- 52 rows (0.10%) have `expAB_r` below the intrinsic flattening q0 = 0.124, so
+  cos^2 i is negative. Clipped to 90 degrees and flagged, not dropped.
+- `expPhi_r` runs from -65.8 to 250.7 degrees, so it is not wrapped into a
+  standard range. The geometry step has to handle that.
+- `psffwhm_r` (per-object, 0.59-2.05 arcsec) and `psfWidth_r` (per-field,
+  0.81-2.33 arcsec) are different measurements and are not interchangeable. The
+  per-object value is used for the resolution parameter.
+- The apparent comb in the axis-ratio histogram is not a data problem:
+  `expAB_r` takes 53,913 distinct values across 54,219 rows. There are small
+  pile-ups at round values, the largest being 85 galaxies at exactly 0.20,
+  which look like fit boundaries.
+- astroquery worked first time against numpy 2.5, pandas 3.0 and astropy 8,
+  returning the full query in 17 seconds. The SkyServer fallback is kept but
+  unused. Separately, pandas 3.0's string extension dtype is not a numpy dtype,
+  which broke an `np.issubdtype` call in the documentation generator -- the
+  first time the recent-majors risk noted at setup has actually bitten.
+
+**Open issues / uncertain.**
+- The 1,301 unmatched rows are only partly explained. `zoo2MainSpecz` has
+  243,500 rows server-side against Hart16's 239,695, so Hart16 is the smaller
+  selection; our unmatched skew brighter, and only 3.9% are fainter than the
+  r <= 17.0 limit Hart16 states. Its exclusion criteria are not documented in
+  the column notes.
+- The Petrosian-failure and deblending-failure objects need explicit cuts, and
+  the photometric flag bitmask has not yet been used for anything.
+- Stripe 82 contributes 160 of the matched rows. All three sub-samples are
+  normal depth, but Stripe 82 covers different sky and remains a candidate cut.
+- The vote-count requirement is not neutral: it preferentially keeps galaxies
+  that attracted more classifications, which correlates with apparent size and
+  brightness. That selection has to be remembered when interpreting any trend
+  against those quantities.
+
+**Next.**
+- Sample selection: the funnel from 54,219 to the analysis sample, with every
+  cut counted and every rejection given a reason code.
