@@ -698,3 +698,54 @@ def test_a_centring_error_appears_as_the_derived_m1_signal():
             f"offset {offset_px} px: measured {measured:.5f}, "
             f"derivation predicts {predicted:.5f}"
         )
+
+
+def test_amplitudes_are_invariant_to_the_180_degree_position_angle_ambiguity():
+    """A position angle is defined modulo 180 deg, so amplitudes must not care.
+
+    The catalogue stores `expPhi_r` unwrapped, so 8.8% of the analysis sample
+    sits outside [0, 180). That is a storage convention, not an error, and this
+    test is what licenses treating it as one.
+
+    Why it holds: theta -> theta + pi sends the deprojected coordinates
+    (x', y') -> (-x', -y'), so R is unchanged and phi shifts by pi. The
+    resultant amplitude is therefore identical, phi_2 is identical because
+    m = 2 has period pi, and only phi_1 flips by pi.
+
+    Tolerance: the transformation is exact, so only floating-point error
+    remains.
+    """
+    h = 14.0
+    mock = make_mock(
+        (181, 181), h=h, a1=0.20, a2=0.25, phi1=1.1, phi2=2.4,
+        axis_ratio=0.55, position_angle=0.7,
+    )
+    edges = annulus_edges(h, 3.0 * h, 8, "linear")
+
+    def measured(position_angle):
+        radius_map, azimuth_map = disk_plane_coordinates(
+            mock.truth.shape, mock.truth.centre, mock.truth.axis_ratio, position_angle
+        )
+        profile = measure_profile(
+            mock.image, radius_map, azimuth_map, edges, m_max=4, min_pixels=60
+        )
+        return profile
+
+    base = measured(0.7)
+    for offset in (np.pi, -np.pi, 2.0 * np.pi):
+        shifted = measured(0.7 + offset)
+        assert np.allclose(shifted.normalised[:, 0], base.normalised[:, 0], atol=1e-12)
+        assert np.allclose(shifted.normalised[:, 1], base.normalised[:, 1], atol=1e-12)
+        assert np.allclose(shifted.radius, base.radius, atol=1e-12)
+        # phi_2 has period pi, so it is unchanged even by a half turn.
+        assert np.allclose(
+            circular_deviation(shifted.phase[:, 1], base.phase[:, 1], np.pi),
+            0.0, atol=1e-10,
+        )
+
+    # And phi_1 really does flip by half a turn, which is the one consequence.
+    half_turn = measured(0.7 + np.pi)
+    assert np.allclose(
+        circular_deviation(half_turn.phase[:, 0], base.phase[:, 0] + np.pi, 2 * np.pi),
+        0.0, atol=1e-10,
+    )
