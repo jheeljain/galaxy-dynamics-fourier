@@ -374,3 +374,38 @@ run, and the entry must name the script or table it came from.
 
 **Next.**
 - Image acquisition for the pilot, then the per-galaxy preprocessing.
+
+
+## 2026-12-04 — Pipeline, validation, full-sample measurement and the paper
+
+**Done.**
+- Cutouts, preprocessing, Monte Carlo uncertainties (50 realisations) and a
+  100-mock empirical null per galaxy, run on the 525-galaxy sample on the laptop.
+- Masking fixed after the pilot visual check (RD35): companions inside R90 are
+  trimmed to their cores, and Gaia sources on the disk count as stars only with
+  significant parallax or a clear contrast.
+- Mask audit (`scripts/audit_masks.py`) and geometry systematic
+  (`scripts/geometry_systematic.py`) on the full sample.
+- Synthetic validation: centring, noise, inclination (disk and bar), resolution
+  and contamination (`results/validation/`).
+- Hypothesis tests H1-H5 (`scripts/run_analysis.py`, `results/tables/hypotheses.csv`)
+  and the paper draft (`paper/paper.md`).
+
+**Found.** (from `results/tables/hypotheses.csv` and the audit tables)
+- 466 of 481 random-sample disks (96.9%) have <A1/A0> over R50-R90 above their
+  own null; median 0.126 against a null median of 0.027.
+- A1/A0 rises outward; the null-corrected gradient is positive in 73% of disks.
+- Merger vote vs lopsidedness: partial rho = +0.29; the matched test on the 13
+  strongest mergers is not significant (p = 0.11).
+- Deprojected A2_max separates GZ2 barred from unbarred with AUC 0.85; 0.48
+  without deprojection, 0.79 with SDSS geometry, 0.85 with masks removed.
+- Stellar surface density vs lopsidedness: partial rho = -0.44, -0.40 in the
+  high-S/N half alone.
+
+**Open issues / uncertain.**
+- S/N and surface density are collinear (rho = 0.78); the H5 trend survives the
+  S/N controls but cannot be fully separated from it.
+- The merger vote partly reflects visible asymmetry, so H3 is partly circular.
+- The bar result depends on deprojection; unbarred galaxies are more inclined.
+- `results/figures/stage500/` holds diagnostics from before the mask fix and is
+  not part of the record.

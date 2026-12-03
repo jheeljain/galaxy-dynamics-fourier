@@ -250,7 +250,7 @@ def main(run: str) -> None:
     msk_path = TAB / f"mask_audit_{run}_galaxies.csv"
     if geo_path.exists() and msk_path.exists():
         geo = pd.read_csv(geo_path)[["dr8objid", "A1_R50R90_sdss", "A2_max_sdss"]]
-        msk = pd.read_csv(msk_path)[["dr8objid", "A1_unmasked"]]
+        msk = pd.read_csv(msk_path)[["dr8objid", "A1_unmasked", "A2max_unmasked"]]
         rb = rnd.merge(geo, on="dr8objid", how="left").merge(msk, on="dr8objid", how="left")
         for a1col, tag in (("A1_R50R90_sdss", "SDSS geometry"), ("A1_unmasked", "on-disk masks removed")):
             s3 = rb[(rb.n_votes_t06 >= cfg.get("sample.gz2_min_votes"))].dropna(subset=[a1col])
@@ -268,6 +268,11 @@ def main(run: str) -> None:
         lb = lab.merge(geo, on="dr8objid", how="left").dropna(subset=["A2_max_sdss"])
         res = stats.auc_test(lb.A2_max_sdss, lb.p_bar >= bar_hi, n_boot=NB // 5, n_perm=NP // 5, ci=CI, seed=SEED)
         rows.append({"hypothesis": "H4", "primary": False, "test": "robustness (SDSS geometry): H4 primary",
+                     "statistic": res["auc"], "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"], "p": res["p_perm"],
+                     "n": res["n_pos"] + res["n_neg"]})
+        lm = lab.merge(msk, on="dr8objid", how="left").dropna(subset=["A2max_unmasked"])
+        res = stats.auc_test(lm.A2max_unmasked, lm.p_bar >= bar_hi, n_boot=NB // 5, n_perm=NP // 5, ci=CI, seed=SEED)
+        rows.append({"hypothesis": "H4", "primary": False, "test": "robustness (on-disk masks removed): H4 primary",
                      "statistic": res["auc"], "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"], "p": res["p_perm"],
                      "n": res["n_pos"] + res["n_neg"]})
         # is the H4 separation an inclination artefact? barred vs unbarred axis ratios
