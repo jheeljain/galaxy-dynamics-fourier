@@ -206,3 +206,8 @@ Worth keeping visible, because each one can shift a1 or a2:
 3. **Reichard's ⟨a_m⟩ is inverse-variance weighted across radius**, which by construction "counts the dimmer, outer reaches of the galaxy less than the brighter, inner region". Since lopsidedness *rises* with radius in every study here, that weighting systematically pulls their ⟨a1⟩ down relative to an equal-weight-in-ln R average. Report both.
 4. **Notation clash to avoid.** Reichard+ 2008 use lowercase `a_m(r_k)` for the per-annulus normalised amplitude, `⟨a_m⟩` for its weighted radial mean, and **uppercase `A_m` for the noise-debiased galaxy-level number**. This project uses `A1` for the *un-normalised* per-annulus resultant and `A1_norm = A1/A0` for the normalised one (docs/methods.md section 0). When comparing, Reichard's `A_1` corresponds to our debiased `A1_norm`, not to our `A1`.
 5. **q0.** Every inclination prescription read here assumes a thin disk (`q0 = 0`): Zaritsky+ 2013 ("disks are intrinsically round") and Díaz-García+ 2016 (`i = cos⁻¹(b/a)_outer`). Favaro+ 2024 measures `⟨c/a⟩ = 0.124` for the same S4G population. These are inconsistent with each other and with a `q0 = 0.2` default; see `docs/decisions.md`.
+
+
+### Ellison, Patton, Simard & McConnachie (2008), AJ 135, 1877: Galaxy pairs in the SDSS I
+- arXiv: https://arxiv.org/abs/0803.0161 (verified 2026-12-04)
+- Close-pair criteria used for the independent interaction test: projected separation < 80 kpc, line-of-sight velocity difference < 500 km/s, mass ratio 0.1-10.
