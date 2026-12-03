@@ -1,0 +1,16 @@
+stage,description,n_remaining,n_removed,reason
+master_catalog,joined GZ2 x SDSS DR17,54219,0,
+gz2_votes_t02,T02 votes >= 20,22005,32214,gz2_votes_t02
+gz2_features,p_features >= 0.43,21861,144,gz2_features
+gz2_not_edgeon,p_not_edgeon >= 0.715,17046,4815,gz2_not_edgeon
+gz2_votes_t03,T03 votes >= 20 (bar question answerable),16081,965,gz2_votes_t03
+redshift,0.01 <= z <= 0.05,12440,3641,redshift
+resolution,S = 2 R50 / psffwhm_r >= 4.0,12394,46,resolution
+axis_ratio,b/a >= 0.5,9855,2539,axis_ratio
+flag_satur_center,SATUR_CENTER not set,9854,1,flag_satur_center
+flag_nopetro,NOPETRO not set,9294,560,flag_nopetro
+flag_edge,EDGE not set,8828,466,flag_edge
+pending_frame_edge,galaxy fits inside the cutout (needs imaging),8828,0,pending
+pending_contamination,no unmaskable contaminant (needs imaging),8828,0,pending
+pending_snr,S/N over R50-R90 above threshold (needs imaging),8828,0,pending
+pending_processing,"background, mask, centre and geometry all succeeded",8828,0,pending

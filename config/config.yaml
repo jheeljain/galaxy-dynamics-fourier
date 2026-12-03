@@ -57,18 +57,67 @@ sample:
   ramp: [20, 100, 500]              # pilot -> mid -> final. Do NOT exceed 500. Set during: project setup
   random_seed: 20261208             # fixed seed for every random draw. Set during: project setup
   gz2_table: "zoo2MainSpecz"        # Willett et al. (2013) main sample. Set during: catalogue build
-  gz2_debiased_source: "PLACEHOLDER"      # Hart et al. (2016) debiased catalogue. Set during: catalogue build
-  p_disk_min: "PLACEHOLDER"         # minimum debiased disk/features vote fraction. Set during: sample selection
-  p_edge_on_max: "PLACEHOLDER"      # reject edge-on, where deprojection breaks. Set during: sample selection
-  axis_ratio_min: 0.4               # RD4 PROVISIONAL: matches Reichard et al. (2008); replace with the value the inclination experiment justifies
-  axis_ratio_max: "PLACEHOLDER"     # q ceiling, if a face-on cut is needed at all. Set during: sample selection
-  redshift_min: "PLACEHOLDER"       # Set during: sample selection
-  redshift_max: "PLACEHOLDER"       # Set during: sample selection
-  petroR90_r_min_arcsec: "PLACEHOLDER"    # angular-size floor, set by the PSF. Set during: sample selection
-  petroR50_r_min_arcsec: "PLACEHOLDER"    # Set during: sample selection
-  petro_r_mag_max: "PLACEHOLDER"    # apparent-magnitude limit. Set during: sample selection
-  gz2_min_votes: "PLACEHOLDER"      # minimum classification count. Set during: sample selection
-  exclude_flags: "PLACEHOLDER"      # SDSS photo flags to reject, e.g. saturation. Set during: sample selection
+  gz2_debiased_source: "gz2_hart16.fits.gz"   # Hart et al. (2016); SHA-256 in data/README.md
+
+  # --- Galaxy Zoo gating. Conditional thresholds, Willett et al. (2013) Table 3.
+  # The vote requirement and the thresholds go together: they are two columns of
+  # the same table and must not be mixed. See docs/gz2_columns.md sec. 3 and 5.
+  gz2_min_votes: 20                 # the 20-vote column
+  p_disk_min: 0.430                 # p_features/disk, 20-vote threshold
+  p_not_edgeon_min: 0.715           # p_not_edgeon, 20-vote threshold
+  p_spiral_flag_min: 0.619          # a FLAG for the arm analyses, not a cut (Table 3, tasks 10-11)
+
+  # The 10-vote column, used as the nested confirmation of RD19. A strict
+  # superset, so the primary sample is always contained in it.
+  gz2_min_votes_relaxed: 10
+  p_disk_min_relaxed: 0.227
+  p_not_edgeon_min_relaxed: 0.519
+
+  # --- redshift. Upper bound protects resolution; lower bound avoids galaxies
+  # large enough to overflow an SDSS frame and break pipeline photometry
+  # (Blanton et al. 2011).
+  redshift_min: 0.01
+  redshift_max: 0.05
+  redshift_min_sensitivity: 0.02    # the 0.02-0.05 sensitivity test
+
+  # --- resolution. S = 2 R50 / psffwhm_r, per-object PSF (RD18).
+  resolution_S_min: 4.0             # Reichard et al. (2008)
+  resolution_S_sensitivity: 6.0
+
+  # --- inclination. b/a from expAB_r; the inclination follows from q0 (RD1).
+  axis_ratio_min: 0.5               # i = 60.8 deg at q0 = 0.124; matches Masters et al. (2011),
+                                    # whose log10(a/b) < 0.3 is b/a > 0.5012
+  axis_ratio_sensitivity: [0.4, 0.6, 0.7]   # 0.4 is the Reichard et al. (2008) value
+  axis_ratio_max: 1.0               # no face-on cut: a face-on disk is the ideal case here
+
+  # --- photometric sanity. Bit values queried from SDSS with
+  # dbo.fPhotoFlags(), never guessed; recorded here so the cut is reproducible.
+  reject_flags:
+    SATUR_CENTER: 8796093022208     # saturated core; photometry untrustworthy
+    NOPETRO: 256                    # no Petrosian measurement; catches 100% of the
+                                    # petroMag_r = 24.80 failures found in the catalogue
+    EDGE: 4                         # object touches the frame edge; catches 6 of the 7
+                                    # deblend-failure giants, and such a galaxy cannot be
+                                    # cut out cleanly anyway
+  require_stellar_mass: false       # recorded as a flag, not a cut
+
+  # --- pilot selection. Four groups of five, chosen to be easy to inspect.
+  pilot:
+    n_per_group: 5
+    resolution_S_min: 6.0           # better resolved than the parent cut, for visual work
+    redshift_range: [0.02, 0.04]    # mid-range, away from both z boundaries
+    p_merger_marg_min: 0.15         # "disturbed or merging" group
+    p_bar_strong_min: 0.8           # "strong bar" group
+    p_bar_weak_max: 0.2             # unbarred groups
+    p_arms_2_min: 0.5               # "two-armed spiral" group
+    p_odd_quiet_max: 0.1            # "quiet regular disk" group
+
+  # --- tail check on the 500-galaxy sample. Below this many galaxies in a tail,
+  # an enriched add-on is proposed and flagged so population numbers stay clean.
+  tail_min_galaxies: 30
+  tails:
+    p_merger_marg: 0.3
+    p_bar: 0.5
 
 # --------------------------------------------------------------------------
 # preprocessing --- background, masks, centre

@@ -347,3 +347,30 @@ run, and the entry must name the script or table it came from.
 **Next.**
 - Sample selection: the funnel from 54,219 to the analysis sample, with every
   cut counted and every rejection given a reason code.
+
+---
+
+## 2026-12-04 — Sample selection
+
+**Done.**
+- `scripts/build_parent_sample.py` applies the Galaxy Zoo 2 gate, the redshift,
+  resolution and axis-ratio cuts and the photometric-flag cuts, with a reason
+  code for every rejection (`data/processed/rejected.parquet`), and draws the
+  pilot (20), the 100 and the 500 samples with the fixed seed.
+- Funnel table `results/tables/selection_funnel.csv`; figures in
+  `results/figures/selection/`.
+- Decisions RD20-RD24 recorded.
+
+**Found.** (from `results/tables/selection_funnel.csv` and the sample files)
+- 54,219 -> 8,828 galaxies in the parent sample. The largest single cut is
+  the 20-vote requirement on the Galaxy Zoo task 02 (-32,214).
+- The random 500 contained only 5 galaxies with `p_merger_marg > 0.3`, so 25
+  more were added as a flagged enriched set (RD23): 525 rows in total.
+- The parent sample leans toward large, blue, low-concentration disks (RD24).
+
+**Open issues / uncertain.**
+- The image-dependent cuts (fits in the cutout, contamination, S/N) can only
+  be applied after acquisition; they are listed as pending funnel rows.
+
+**Next.**
+- Image acquisition for the pilot, then the per-galaxy preprocessing.
