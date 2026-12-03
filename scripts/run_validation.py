@@ -290,6 +290,79 @@ def exp_bar_inclination():
     return g
 
 
+def exp_recovery():
+    """Amplitude recovery over the range the real galaxies span, through the full chain.
+
+    Each mock is a lopsided exponential disk (disk-wide a1) with an inner bar (a2 tapered
+    as exp(-(R/0.4 R90)^4), as in exp_bar_inclination), seen at an axis ratio drawn
+    uniformly from 0.5-1.0 and a random position angle, at the sample's median S/N.
+    The geometry is fitted from the image, as for the real galaxies. The grid tests
+    the bias and scatter of <A1/A0> and A2_max, and the cross-talk between the two
+    (does a bar raise A1, does lopsidedness raise A2_max?).
+    """
+    rows = []
+    rng = np.random.default_rng(SEED + 7)
+    gcfg = "geometry."
+    r_bar = 0.4 * R90
+    ny, nx = SHAPE
+    yy, xx = np.mgrid[0:ny, 0:nx]
+    sigma = np.full(SHAPE, SKY)
+    mask = np.zeros(SHAPE, dtype=bool)
+    for a1 in (0.0, 0.05, 0.10, 0.20, 0.30):
+        for a2 in (0.0, 0.15, 0.30, 0.50):
+            for k in range(N_REP // 4):
+                q, pa = rng.uniform(0.5, 1.0), rng.uniform(0, np.pi)
+                kw = dict(h=H, i0=I0, a1=a1, phi1=rng.uniform(0, 2 * np.pi), phi2=rng.uniform(0, np.pi),
+                          axis_ratio=q, position_angle=pa, centre=CENTRE, psf_fwhm_px=PSF, oversample=3)
+                base = make_mock(SHAPE, a2=0.0, **kw)
+                if a2 > 0:
+                    barred = make_mock(SHAPE, a2=a2, **kw)
+                    dx, dy = xx - CENTRE[0], yy - CENTRE[1]
+                    rd = np.hypot(dx * np.cos(pa) + dy * np.sin(pa), (-dx * np.sin(pa) + dy * np.cos(pa)) / q)
+                    image = base.image + np.exp(-(rd / r_bar) ** 4) * (barred.image - base.image)
+                else:
+                    image = base.image.copy()
+                image = image + rng.normal(0, SKY, SHAPE)
+                fit = geometry.band_moment_geometry(
+                    image, mask, CENTRE, cfg.get(gcfg + "outer_r90_factor") * R90,
+                    cfg.get(gcfg + "outer_r90_max_factor") * R90, min(q + rng.normal(0, 0.05), 1.0),
+                    pa + rng.normal(0, 0.1), smooth_fwhm_px=cfg.get(gcfg + "bands.smooth_fwhm_px"),
+                    n_bands=cfg.get(gcfg + "bands.n_bands"), n_iter=cfg.get(gcfg + "bands.n_iter"),
+                    min_pixels=cfg.get(gcfg + "bands.min_pixels"))
+                if not fit:
+                    rows.append({"a1_true": a1, "a2_true": a2, "q": q, "A1": np.nan, "A2max": np.nan})
+                    continue
+                _, _, s = measure(image, sigma, mask, CENTRE, fit[0], fit[1], SCALES, cfg, edges=EDGES)
+                rows.append({"a1_true": a1, "a2_true": a2, "q": q, "A1": s["A1_R50R90"], "A2max": s["A2_max"],
+                             "is_bar": bool(s["is_bar"])})
+    df = pd.DataFrame(rows)
+    df.to_csv(OUT_T / "recovery_mocks.csv", index=False)
+    g = df.groupby(["a1_true", "a2_true"]).agg(
+        A1=("A1", "median"), A1_sd=("A1", "std"), A2max=("A2max", "median"), A2max_sd=("A2max", "std"),
+        bar_flag=("is_bar", "mean"), n=("A1", "count")).reset_index()
+    g["A1_bias"] = g.A1 - g.a1_true
+    g.to_csv(OUT_T / "recovery.csv", index=False)
+    fig, ax = plt.subplots(1, 2, figsize=(10, 4))
+    for a2 in g.a2_true.unique():
+        sub = g[g.a2_true == a2]
+        ax[0].errorbar(sub.a1_true + 0.003 * a2 * 10, sub.A1, sub.A1_sd, fmt="o-", ms=4,
+                       label=f"bar $a_2$={a2}")
+    lim = [0, 0.33]
+    ax[0].plot(lim, lim, "k-", lw=0.6)
+    ax[0].set_xlabel(r"injected $a_1$"); ax[0].set_ylabel(r"recovered $\langle A_1/A_0\rangle$ (R50-R90)")
+    for a1 in g.a1_true.unique():
+        sub = g[g.a1_true == a1]
+        ax[1].errorbar(sub.a2_true + 0.002 * a1 * 10, sub.A2max, sub.A2max_sd, fmt="o-", ms=4,
+                       label=f"$a_1$={a1}")
+    ax[1].plot([0, 0.55], [0, 0.55], "k-", lw=0.6)
+    ax[1].set_xlabel(r"injected bar $a_2$"); ax[1].set_ylabel(r"recovered $A_{2,\max}$")
+    for a in ax:
+        a.legend(fontsize=8)
+    fig.suptitle("Recovery through the full chain: fitted geometry, q = 0.5-1.0, median S/N", fontsize=10)
+    fig.tight_layout(); fig.savefig(OUT_F / "recovery.png", dpi=130); plt.close(fig)
+    return g
+
+
 # ---------------------------------------------------------------------------
 # 4. Resolution / PSF
 # ---------------------------------------------------------------------------
@@ -374,7 +447,8 @@ if __name__ == "__main__":
         OUT_T / "typical_galaxy.csv", index=False)
     only = set(sys.argv[1:])
     for name, fn in (("centring", exp_centring), ("resolution", exp_resolution),
-                     ("inclination", exp_inclination), ("bar_inclination", exp_bar_inclination), ("contamination", exp_contamination),
+                     ("inclination", exp_inclination), ("bar_inclination", exp_bar_inclination), ("recovery", exp_recovery),
+                     ("contamination", exp_contamination),
                      ("noise", exp_noise)):
         if only and name not in only:
             continue

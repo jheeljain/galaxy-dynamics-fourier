@@ -43,8 +43,18 @@ FIG.mkdir(parents=True, exist_ok=True)
 NUMBERS: list[dict] = []
 
 
-def note(name, value, source="scripts/run_analysis.py"):
-    NUMBERS.append({"quantity": name, "value": value, "source": source})
+def note(name, value, source="scripts/run_analysis.py", ci_lo=np.nan, ci_hi=np.nan):
+    NUMBERS.append({"quantity": name, "value": value, "ci_lo": ci_lo, "ci_hi": ci_hi, "source": source})
+
+
+def note_boot(name, values, func=np.nanmedian, seed=0):
+    """Note a statistic with its bootstrap interval (galaxies resampled with replacement)."""
+    v = np.asarray(values, dtype=float)
+    v = v[np.isfinite(v)]
+    rng = np.random.default_rng(SEED + seed)
+    b = np.array([func(v[rng.integers(0, len(v), len(v))]) for _ in range(NB)])
+    note(name, float(func(v)), ci_lo=float(np.quantile(b, (1 - CI) / 2)),
+         ci_hi=float(np.quantile(b, (1 + CI) / 2)))
 
 
 def load(run: str) -> pd.DataFrame:
@@ -57,7 +67,11 @@ def load(run: str) -> pd.DataFrame:
     nn = pd.read_parquet(proc / f"nearest_neighbour_{run}.parquet")
     df = sample.merge(master, on="dr8objid", how="left").merge(summ, on="dr8objid", how="left",
                                                                  suffixes=("", "_meas"))
-    return df.merge(nn, on="dr8objid", how="left")
+    df = df.merge(nn, on="dr8objid", how="left")
+    pairs = proc / f"spec_pairs_{run}.parquet"     # scripts/query_spec_pairs.py
+    if pairs.exists():
+        df = df.merge(pd.read_parquet(pairs), on="dr8objid", how="left")
+    return df
 
 
 def apply_cuts(df):
@@ -111,6 +125,12 @@ def main(run: str) -> None:
         note(f"iqr_{name}", float(np.nanquantile(rnd[col], .75) - np.nanquantile(rnd[col], .25)))
     excess = rnd.A1_R50R90 / rnd.A1_null_median
     note("median_A1_over_null_median", float(np.nanmedian(excess)))
+    # headline numbers with bootstrap intervals
+    note_boot("boot_frac_detected", det.astype(float), np.mean, seed=11)
+    note_boot("boot_median_A1_R50R90", rnd.A1_R50R90, seed=12)
+    note_boot("boot_median_A1_null_median", rnd.A1_null_median, seed=13)
+    note_boot("boot_median_A1_over_null", excess, seed=14)
+    note_boot("boot_median_A1_15_25h", rnd.A1_15_25h, seed=15)
     for thr in (0.1, 0.2):
         note(f"frac_A1_gt_{thr}", float((rnd.A1_R50R90 > thr).mean()))
     for lo_s, hi_s in ((4, 7), (7, 10), (10, 40)):
@@ -127,6 +147,7 @@ def main(run: str) -> None:
                  "statistic": float(np.median(d)), "ci_lo": float(np.quantile(boots, (1 - CI) / 2)),
                  "ci_hi": float(np.quantile(boots, (1 + CI) / 2)), "p": float(w.pvalue), "n": len(d)})
     note("frac_positive_gradient", float((d > 0).mean()))
+    note_boot("boot_frac_positive_gradient", (d > 0).astype(float), np.mean, seed=16)
     note("median_null_gradient", float(np.nanmedian(rnd.A1_grad_null_median)))
 
     # ---------------- H3 -----------------------------------------------------
@@ -180,6 +201,50 @@ def main(run: str) -> None:
     note("n_merger_tail", len(tail))
     note("n_merger_tail_matched", int(m.sum()))
 
+    # Independent interaction tracer: spectroscopic close pairs (scripts/query_spec_pairs.py).
+    # The merger vote is read off the same images as A1, so H3 is partly circular; a pair
+    # found from redshifts is not. Fibre collisions make pairs incomplete below 55 arcsec.
+    if "has_spec_pair" in rnd.columns:
+        pr = rnd.dropna(subset=["has_spec_pair"])
+        inp = pr.has_spec_pair.astype(bool)
+        note("n_spec_pair", int(inp.sum()))
+        note("n_spec_pair_rp30", int((pr.pair_rp_kpc <= 30).sum()))
+        rng = np.random.default_rng(SEED + 20)
+        x1, x0 = pr.A1_R50R90[inp].to_numpy(), pr.A1_R50R90[~inp].to_numpy()
+        bd = [np.median(rng.choice(x1, len(x1))) - np.median(rng.choice(x0, len(x0))) for _ in range(NB)]
+        rows.append({"hypothesis": "H3", "primary": False,
+                     "test": "independent: median A1(spectroscopic pair, rp<=80 kpc) - A1(no pair)",
+                     "statistic": float(np.median(x1) - np.median(x0)),
+                     "ci_lo": float(np.quantile(bd, (1 - CI) / 2)), "ci_hi": float(np.quantile(bd, (1 + CI) / 2)),
+                     "p": float(st.mannwhitneyu(x1, x0, alternative="greater").pvalue), "n": len(pr)})
+        # the same comparison with the observational controls removed (a 4-variable caliper
+        # match keeps too few of the 39 pairs, so the controls are partialled out as elsewhere)
+        res = stats.correlation_test(pr.A1_R50R90, inp.astype(float), controls(pr), x_err=pr.A1_R50R90_err,
+                                     n_boot=NB // 5, n_perm=NP // 5, ci=CI, seed=SEED + 24)
+        rows.append({"hypothesis": "H3", "primary": False,
+                     "test": "independent: partial Spearman A1 vs has_spec_pair | z,S,q,SNR",
+                     "statistic": res["rho"], "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"], "p": res["p_perm"],
+                     "n": res["n"]})
+        close = pr.pair_rp_kpc <= 30
+        if close.sum() >= 5:
+            x1c = pr.A1_R50R90[close].to_numpy()
+            bd = [np.median(rng.choice(x1c, len(x1c))) - np.median(rng.choice(x0, len(x0))) for _ in range(NB)]
+            rows.append({"hypothesis": "H3", "primary": False,
+                         "test": "independent: median A1(pair, rp<=30 kpc) - A1(no pair)",
+                         "statistic": float(np.median(x1c) - np.median(x0)),
+                         "ci_lo": float(np.quantile(bd, (1 - CI) / 2)),
+                         "ci_hi": float(np.quantile(bd, (1 + CI) / 2)),
+                         "p": float(st.mannwhitneyu(x1c, x0, alternative="greater").pvalue),
+                         "n": int(close.sum())})
+        # do the volunteers' merger votes track the spectroscopic pairs?
+        res = stats.auc_test(pr.p_merger_marg, inp, n_boot=NB // 5, n_perm=NP // 5, ci=CI, seed=SEED + 21)
+        rows.append({"hypothesis": "H3", "primary": False,
+                     "test": "AUC of p_merger_marg for spectroscopic pair vs no pair",
+                     "statistic": res["auc"], "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"], "p": res["p_perm"],
+                     "n": res["n_pos"] + res["n_neg"]})
+        note_boot("boot_median_A1_spec_pair", x1, seed=22)
+        note_boot("boot_median_A1_no_pair", x0, seed=23)
+
     # ---------------- H4 -----------------------------------------------------
     bar_hi = cfg.get("sample.tails.p_bar")
     lab = rnd[(rnd.p_bar >= bar_hi) | (rnd.p_bar <= 0.2)].dropna(subset=["A2_max"])
@@ -212,6 +277,8 @@ def main(run: str) -> None:
     note("bar_flag_rate_gz2_unbarred", float(lab.is_bar[~gz_bar].astype(bool).mean()))
     note("median_A2max_gz2_barred", float(lab.A2_max[gz_bar].median()))
     note("median_A2max_gz2_unbarred", float(lab.A2_max[~gz_bar].median()))
+    note_boot("boot_median_A2max_gz2_barred", lab.A2_max[gz_bar], seed=17)
+    note_boot("boot_median_A2max_gz2_unbarred", lab.A2_max[~gz_bar], seed=18)
 
     # ---------------- H5 -----------------------------------------------------
     h5 = rnd.dropna(subset=["log_sigma_star", "lgm_tot_p50"])
@@ -229,6 +296,31 @@ def main(run: str) -> None:
         rows.append({"hypothesis": "H5", "primary": False, "test": f"Spearman A1 vs {var} (no controls)",
                      "statistic": res["rho"], "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"], "p": res["p_perm"],
                      "n": res["n"]})
+
+    # H5 against the S/N confound: S/N rises with surface density, so state that
+    # correlation and repeat the primary in each half of the S/N distribution.
+    res = stats.correlation_test(h5.snr_R50R90, h5.log_sigma_star, None, n_boot=NB // 5, n_perm=NP // 5,
+                                 ci=CI, seed=SEED + 30)
+    rows.append({"hypothesis": "H5", "primary": False, "test": "Spearman S/N vs log_sigma_star (the confound)",
+                 "statistic": res["rho"], "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"], "p": res["p_perm"],
+                 "n": res["n"]})
+    snr_med = h5.snr_R50R90.median()
+    note("h5_snr_split", float(snr_med))
+    for half, sub in (("high-S/N half", h5[h5.snr_R50R90 >= snr_med]), ("low-S/N half", h5[h5.snr_R50R90 < snr_med])):
+        res = stats.correlation_test(sub.A1_R50R90, sub.log_sigma_star, controls(sub), x_err=sub.A1_R50R90_err,
+                                     n_boot=NB // 5, n_perm=NP // 5, ci=CI, seed=SEED + 31)
+        rows.append({"hypothesis": "H5", "primary": False,
+                     "test": f"partial Spearman A1 vs log_sigma_star | z,S,q,SNR ({half})",
+                     "statistic": res["rho"], "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"], "p": res["p_perm"],
+                     "n": res["n"]})
+    # null-subtracted amplitude, which removes the noise floor that falls with S/N
+    h5n = h5.assign(A1_excess=h5.A1_R50R90 - h5.A1_null_median)
+    res = stats.correlation_test(h5n.A1_excess, h5n.log_sigma_star, controls(h5n), n_boot=NB // 5,
+                                 n_perm=NP // 5, ci=CI, seed=SEED + 32)
+    rows.append({"hypothesis": "H5", "primary": False,
+                 "test": "partial Spearman (A1 - null median) vs log_sigma_star | z,S,q,SNR",
+                 "statistic": res["rho"], "ci_lo": res["ci_lo"], "ci_hi": res["ci_hi"], "p": res["p_perm"],
+                 "n": res["n"]})
 
     # ---------------- exploratory -----------------------------------------
     res = stats.correlation_test(rnd.A1_R50R90, rnd.A2_max, controls(rnd), n_boot=NB // 5, n_perm=NP // 5,
