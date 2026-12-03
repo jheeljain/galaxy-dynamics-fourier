@@ -39,10 +39,10 @@ sdss:
   pixel_scale_arcsec: 0.396         # nominal SDSS scale; CONFIRM against the WCS. Used during: image acquisition, geometry
   band_primary: "i"                 # RD3: i traces the old stellar population and is least affected by dust and young clumps
   bands_secondary: ["r", "g"]       # RD3: r is the band-consistency check (Reichard et al. 2008 find |A1(r)-A1(i)| < 0.04); g later
-  frame_url_pattern: "PLACEHOLDER"  # DR17 frame URL template; verify one URL by hand. Set during: image acquisition
+  frame_url_pattern: "https://data.sdss.org/sas/dr17/eboss/photoObj/frames/{rerun}/{run}/{camcol}/frame-{band}-{run:06d}-{camcol}-{field:04d}.fits.bz2"  # verified by hand 2026-12-04 (HTTP 200, 4.15 MB)
   expected_rerun: 301               # check this holds for our rows. Set during: image acquisition
-  cutout_size_r90_factor: "PLACEHOLDER"   # stamp half-size in units of petroR90_r. Set during: image acquisition
-  cutout_size_min_px: "PLACEHOLDER"       # floor on the stamp size. Set during: image acquisition
+  cutout_size_r90_factor: 3.0       # stamp half-size = 3 R90, leaving sky beyond the 1.5 R90 background exclusion
+  cutout_size_min_px: 151           # floor on the full stamp size, so small galaxies keep enough sky pixels
   keep_frames: false                # delete full frames after cutting (disk is tight). Set during: project setup
   max_requests_per_second: 2        # server etiquette for SDSS, Gaia and VizieR. Set during: project setup
   download_timeout_s: 60            # Set during: image acquisition
@@ -126,29 +126,38 @@ preprocessing:
   background:
     model: "plane"                  # "plane" (default) or "constant". Set during: preprocessing
     exclude_r90_factor: 1.5         # f_bg: exclude an ellipse of f_bg * R90 around the target; start at 1.5. Set during: preprocessing
-    sigma_clip_sigma: "PLACEHOLDER" # Set during: preprocessing
-    sigma_clip_maxiters: "PLACEHOLDER"      # Set during: preprocessing
-    min_background_pixels: "PLACEHOLDER"    # refuse to fit below this. Set during: preprocessing
+    sigma_clip_sigma: 3.0           # standard 3-sigma clip of residual sources in the sky pixels
+    sigma_clip_maxiters: 5
+    min_background_pixels: 2000     # a plane has 3 parameters; 2000 px keeps its slope error far below the sky noise
+    sector_count: 8                 # sky split into 8 sectors; their scatter is the background uncertainty used in the Monte Carlo
   masking:
-    smooth_fwhm_px: "PLACEHOLDER"   # light smoothing before segmentation. Set during: preprocessing
-    detect_threshold_sigma: "PLACEHOLDER"   # photutils detection threshold. Set during: preprocessing
-    detect_npixels: "PLACEHOLDER"   # minimum connected pixels. Set during: preprocessing
-    deblend_nlevels: "PLACEHOLDER"  # Set during: preprocessing
-    deblend_contrast: "PLACEHOLDER" # Set during: preprocessing
-    n_dilate_px: "PLACEHOLDER"      # dilation of non-target segments. Set during: preprocessing
+    smooth_fwhm_px: 2.0             # light smoothing before segmentation (about 0.7 PSF FWHM)
+    detect_threshold_sigma: 1.5     # per-pixel threshold above the sky rms on the smoothed image
+    detect_npixels: 10              # minimum connected pixels, a little above the PSF area
+    deblend_nlevels: 32             # deblending of the target footprint, used only to find merged companions
+    deblend_contrast: 0.005
+    companion_contrast_min: 5.0     # a deblended child is masked when its peak exceeds 5x the target's median at the same radius
+    n_dilate_px: 3                  # dilation of non-target segments, about one PSF FWHM
     gaia:
       enabled: true                 # mask foreground stars projected on the disk. Set during: preprocessing
-      search_radius_factor: "PLACEHOLDER"   # in units of the cutout half-size. Set during: preprocessing
+      search_radius_factor: 1.0     # search the whole stamp: radius = half-diagonal of the stamp
       parallax_over_error_min: 3.0  # treat a Gaia source as a star above this. Set during: preprocessing
       pm_significance_min: 5.0      # proper-motion significance. Set during: preprocessing
-      star_mask_radius_mode: "PLACEHOLDER"  # how the mask radius scales with Gaia G mag. Set during: preprocessing
+      star_mask_radius_mode: "psf_scaled"   # r = k_fwhm * FWHM * 10^(0.2 (G_ref - G)), floored and capped
+      star_mask_k_fwhm: 1.5
+      star_mask_g_ref: 18.0
+      star_mask_min_fwhm: 2.0       # never smaller than 2 FWHM
+      star_mask_max_px: 50
+      nucleus_exclusion_arcsec: 2.0 # a Gaia source on the nucleus is the galaxy itself, never masked
       flag_hii_candidates: true     # list them, never auto-mask bright HII regions. Set during: preprocessing
   centering:
     method: "nucleus_first_moment"  # Reichard et al. (2008). NEVER the global centroid. Set during: project setup
     search_radius_arcsec: 2.0       # brightest pixel within ~2 arcsec of the catalogue position. Set during: preprocessing
     moment_box_px: 3                # flux-weighted first moment in a 3x3 px box. Set during: preprocessing
-    smooth_fwhm_px: "PLACEHOLDER"   # smoothing of the inner region first. Set during: preprocessing
-    max_offset_arcsec: "PLACEHOLDER"        # flag a galaxy above this catalogue offset. Set during: preprocessing
+    smooth_fwhm_px: 2.0             # smoothing of the inner region before locating the peak
+    smooth_fwhm_alt_px: 4.0         # second smoothing; half the shift between the two is the systematic centring error
+    sigma_floor_px: 0.05            # floor on the centring uncertainty
+    max_offset_arcsec: 1.5          # flag a galaxy whose nucleus is this far from the catalogue position
 
 # --------------------------------------------------------------------------
 # geometry --- PA, q, inclination, deprojection
@@ -156,36 +165,49 @@ preprocessing:
 geometry:
   q0: 0.124                         # RD1: <c/a> of 133 edge-on S4G spirals, Favaro et al. (2024) ApJ 978, 63. Sensitivity: 0 and 0.2
                                     # Used ONLY for the physical inclination. Deprojection divides by the observed q (RD10), never by cos i
-  outer_r90_factor: "PLACEHOLDER"   # f_geo: fit PA and q only at R above f_geo * R90. Set during: geometry
-  method: "PLACEHOLDER"             # "isophote" or "second_moments"; the other is the cross-check. Set during: geometry
-  isophote:
-    step: "PLACEHOLDER"             # photutils.isophote.Ellipse radial step. Set during: geometry
-    min_snr_per_isophote: "PLACEHOLDER"     # Set during: geometry
-  inclination_max_deg: "PLACEHOLDER"        # reject or flag above this inclination. Set during: geometry
-  pa_q_tolerance_vs_sdss: "PLACEHOLDER"     # flag disagreement with expPhi_r / expAB_r. Set during: geometry
+  outer_r90_factor: 0.6             # f_geo: fit PA and q between 0.6 R90 and the outer limit below, outside most bars
+  outer_r90_max_factor: 1.2         # outer limit of the isophotes used, in R90 along the major axis
+  method: "band_moments"            # second moments of isophote bands about the nucleus; SDSS expAB_r/expPhi_r is the cross-check and fallback
+  bands:
+    n_bands: 4                      # intensity bands between the inner and outer radius
+    n_iter: 4                       # iterations from the SDSS starting ellipse
+    smooth_fwhm_px: 2.0             # light smoothing before setting band membership
+    min_pixels: 30                  # per band
+    min_bands: 3                    # fewer usable bands -> fall back to SDSS geometry, flagged
+  inclination_max_deg: 60.8         # equals the b/a >= 0.5 sample cut at q0 = 0.124 (RD20); flag above
+  pa_q_tolerance_vs_sdss: [15.0, 0.1]       # flag |dPA| > 15 deg (when q < 0.9) or |dq| > 0.1 against SDSS
   exp_rad_to_h: 1.678               # h = expRad_r / 1.678, since expRad is a half-light radius. Set during: project setup
 
 # --------------------------------------------------------------------------
 # fourier --- the decomposition and the summary statistics
 # --------------------------------------------------------------------------
 fourier:
-  m_max: "PLACEHOLDER"              # highest mode fitted per annulus. Set during: Fourier decomposition
+  m_max: 4                          # fit modes above the science modes so unmodelled power cannot alias into m = 1, 2 across mask gaps
   convention: "one_sided_cosine"    # a_m = A_m/A0; I = I0[1 + eps cos phi] gives a_1 = eps. Set during: project setup
   annuli:
-    r_min_mode: "PLACEHOLDER"       # inner radius rule, tied to the PSF. Set during: Fourier decomposition
-    r_max_mode: "PLACEHOLDER"       # outer radius rule, tied to S/N or R90. Set during: Fourier decomposition
-    spacing: "PLACEHOLDER"          # "linear" or "log" in deprojected R. Set during: Fourier decomposition
-    width_px: "PLACEHOLDER"         # annulus width. Set during: Fourier decomposition
-    n_annuli: "PLACEHOLDER"         # Set during: Fourier decomposition
-  min_pixels_per_annulus: "PLACEHOLDER"     # otherwise the annulus is invalid. Set during: Fourier decomposition
-  min_azimuthal_coverage: "PLACEHOLDER"     # unmasked fraction of the annulus required. Set during: Fourier decomposition
-  min_snr_per_annulus: "PLACEHOLDER"        # Set during: Fourier decomposition
+    r_min_mode: "psf"               # r_min = r_min_psf_factor * PSF FWHM
+    r_min_psf_factor: 1.0
+    r_max_mode: "r90"               # r_max = r_max_r90_factor * R90
+    r_max_r90_factor: 1.5
+    spacing: "hybrid_log"           # width = max(width_px, dlnr * R): constant in ln R outside, floored inside
+    width_px: 1.5                   # minimum annulus width (about half the PSF FWHM)
+    dlnr: 0.1                       # fractional width outside the floor
+    n_annuli: "derived"             # follows from the three rules above
+  min_pixels_per_annulus: 30        # well above the 2 m_max + 1 = 9 parameters
+  min_azimuthal_coverage: 0.75      # unmasked fraction of the annulus required
+  max_azimuthal_gap_deg: 90.0       # the m = 1 phase must wrap at least a quarter-turn (Reichard et al. 2008)
+  min_snr_per_annulus: 10.0         # A0 / sigma(A0)
   metrics:
     a1_primary_range: ["R50", "R90"]        # primary statistic, Reichard et al. (2008). Set during: project setup
     a1_secondary_range_h: [1.5, 2.5]        # Rix and Zaritsky (1995) line of work. Set during: project setup
-    min_valid_annulus_fraction: "PLACEHOLDER"       # otherwise NaN with a reason code. Set during: Fourier decomposition
+    min_valid_annulus_fraction: 0.6         # of the annuli inside R50-R90; otherwise NaN with a reason code
     bar_phase_tolerance_deg: 20             # Aguerri et al. (2009): m=2 phase constant to within 20 deg across the bar region
-    bar_a2_drop_fraction: "PLACEHOLDER"     # the a2 fall-off that ends the bar. Set during: Fourier decomposition
+    bar_a2_min: 0.2                         # Aguerri et al. (2009): local maximum of the relative m=2 amplitude >= 0.2
+    bar_min_annuli: 3                       # the constant-phase region must span at least 3 annuli
+    bar_min_extent_psf: 2.0                 # and at least 2 PSF FWHM in radius, so a bar is resolved; the A2 peak must be a local maximum
+    min_galaxy_snr: 30.0                    # S/N over R50-R90 (Reichard et al. 2008); below this the galaxy is flagged and excluded
+  n_null: 100                               # symmetric-mock realisations per galaxy for the empirical null (RD8)
+  null_quantile: 0.95                       # a galaxy is "detected" above its own null's 95th percentile (false-positive rate 5%)
 
 # --------------------------------------------------------------------------
 # validation --- synthetic tests and Monte Carlo errors
