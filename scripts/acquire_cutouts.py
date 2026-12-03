@@ -92,6 +92,13 @@ def main(sample_path: str) -> None:
 
     results = []
     t_start = time.time()
+    try:
+        _fetch_all(todo, one, results, band, cfg, t_start)
+    finally:
+        _write_manifest(results, manifest_path)
+
+
+def _fetch_all(todo, one, results, band, cfg, t_start) -> None:
     with ThreadPoolExecutor(max_workers=2) as pool:
         futures = {pool.submit(one, row): row for row in todo.itertuples(index=False)}
         for i, fut in enumerate(as_completed(futures), 1):
@@ -104,6 +111,10 @@ def main(sample_path: str) -> None:
                 print(f"{i}/{len(futures)} done, {time.time() - t_start:.0f} s", flush=True)
                 if shutil.disk_usage(PROJECT_ROOT).free / 1e9 < cfg.get("sdss.min_free_disk_gb"):
                     raise SystemExit("disk below the minimum; stopping")
+
+
+def _write_manifest(results, manifest_path) -> None:
+    """Append this run's rows; called even when the run stops early."""
     if results:
         new = pd.DataFrame(results)
         if manifest_path.exists():

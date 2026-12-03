@@ -85,9 +85,30 @@ def is_star(parallax_over_error, pm, pm_error, *, plx_min: float, pm_min: float)
     return (plx > plx_min) | (pm_sig > pm_min)
 
 
+def disk_profile(smooth: np.ndarray, region: np.ndarray, rell: np.ndarray, width: float = 1.5):
+    """Median smoothed brightness of ``region`` in elliptical-radius bins, as a callable of radius."""
+    r = rell[region]
+    v = smooth[region]
+    if r.size < 10:
+        return lambda x: np.full(np.shape(x), np.nan)
+    edges = np.arange(0.0, r.max() + width, width)
+    idx = np.digitize(r, edges) - 1
+    centres, meds = [], []
+    for k in range(len(edges) - 1):
+        sel = idx == k
+        if sel.sum() >= 10:
+            centres.append(0.5 * (edges[k] + edges[k + 1]))
+            meds.append(np.median(v[sel]))
+    if len(centres) < 2:
+        return lambda x: np.full(np.shape(x), np.nan)
+    centres, meds = np.array(centres), np.array(meds)
+    return lambda x: np.interp(x, centres, meds, left=meds[0], right=np.nan)
+
+
 def companion_mask(smooth: np.ndarray, target: np.ndarray, centre, q: float, theta: float, *,
                    npixels: int, nlevels: int, contrast: float, contrast_min: float,
-                   protect_px: float, n_dilate_px: int):
+                   protect_px: float, n_dilate_px: int, core_contrast: float | None = None,
+                   trim_within_px: float = np.inf):
     """Mask bright sources that segmentation merged into the target.
 
     The target footprint is deblended. A child is a companion, and masked, when
@@ -129,6 +150,15 @@ def companion_mask(smooth: np.ndarray, target: np.ndarray, centre, q: float, the
             continue
         reference = np.median(smooth[ring])
         if reference > 0 and smooth[py, px] / reference > contrast_min:
+            if core_contrast is not None and rell[py, px] <= trim_within_px:
+                # keep only the intruder's own excess: child pixels that are themselves
+                # core_contrast times brighter than the disk at their radius. Without this the
+                # whole deblended child is masked, which can include a spiral arm (RD35).
+                prof = disk_profile(smooth, target & ~child, rell)
+                ref_pix = prof(rell[child])
+                core = np.zeros(target.shape, dtype=bool)
+                core[child] = ~(smooth[child] <= core_contrast * ref_pix)   # NaN reference (beyond disk) stays masked
+                child = core
             mask |= child
             n += 1
     if n and n_dilate_px > 0:

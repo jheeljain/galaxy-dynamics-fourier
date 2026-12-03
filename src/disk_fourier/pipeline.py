@@ -48,6 +48,7 @@ class Prepared:
     flags: dict = field(default_factory=dict)
     target: np.ndarray | None = None
     star_xy: list = field(default_factory=list)
+    mask_parts: dict = field(default_factory=dict)   # segments / companions / stars, for auditing
 
 
 # ---------------------------------------------------------------------------
@@ -171,8 +172,10 @@ def preprocess(image, sigma, wcs, row, gaia, cfg, pixel_scale: float) -> Prepare
         npixels=cfg.get(m + "detect_npixels"), nlevels=cfg.get(m + "deblend_nlevels"),
         contrast=cfg.get(m + "deblend_contrast"), contrast_min=cfg.get(m + "companion_contrast_min"),
         protect_px=cfg.get(m + "gaia.nucleus_exclusion_arcsec") / pixel_scale,
-        n_dilate_px=cfg.get(m + "n_dilate_px"))
+        n_dilate_px=cfg.get(m + "n_dilate_px"), core_contrast=cfg.get(m + "companion_core_contrast"),
+        trim_within_px=scales.r90 / np.sqrt(q_sdss))   # trim only intruders whose peak lies on the disk
     flags["n_companions_masked"] = n_comp
+    segments_only = others.copy()
     others = others | companions
     rell, _ = bg.elliptical_radius(image.shape, (centre0.x, centre0.y), q_sdss, theta_sdss)
     exclusion = rell < cfg.get(p + "background.exclude_r90_factor") * scales.r90 / np.sqrt(q_sdss)
@@ -196,6 +199,23 @@ def preprocess(image, sigma, wcs, row, gaia, cfg, pixel_scale: float) -> Prepare
         star = masking.is_star(gaia.parallax_over_error.values, gaia.pm.values, pm_err,
                                plx_min=cfg.get(p + "masking.gaia.parallax_over_error_min"),
                                pm_min=cfg.get(p + "masking.gaia.pm_significance_min"))
+        # RD35: on the disk, Gaia can detect bright knots and give them spurious proper motions.
+        # There a source is a star only with a >5 sigma parallax, or if it also stands well
+        # above the disk at its radius, as a foreground star bright enough to matter does.
+        xi0 = np.clip(np.round(gx).astype(int), 0, image.shape[1] - 1)
+        yi0 = np.clip(np.round(gy).astype(int), 0, image.shape[0] - 1)
+        in_frame = (gx >= 0) & (gx < image.shape[1]) & (gy >= 0) & (gy < image.shape[0])
+        on_disk = in_frame & target[yi0, xi0]
+        if on_disk.any():
+            prof = masking.disk_profile(smooth, target, rell)
+            contrast = smooth[yi0, xi0] / prof(rell[yi0, xi0])
+            strong_plx = np.nan_to_num(gaia.parallax_over_error.values) > cfg.get(p + "masking.gaia.in_disk_parallax_over_error_min")
+            stands_out = ~(contrast < cfg.get(p + "masking.gaia.in_disk_contrast_min"))
+            demoted = star & on_disk & ~strong_plx & ~stands_out
+            flags["n_gaia_demoted"] = int(demoted.sum())
+            star = star & ~demoted
+        else:
+            flags["n_gaia_demoted"] = 0
         d_nuc = np.hypot(gx - centre0.x, gy - centre0.y) * pixel_scale
         on_nucleus = d_nuc < cfg.get(p + "masking.gaia.nucleus_exclusion_arcsec")
         use = star & ~on_nucleus
@@ -254,7 +274,8 @@ def preprocess(image, sigma, wcs, row, gaia, cfg, pixel_scale: float) -> Prepare
     flags["too_inclined"] = incl > cfg.get(gcfg + "inclination_max_deg")
     flags["masked_frac_R90"] = float(mask[rell < scales.r90 / np.sqrt(q_sdss)].mean())
     return Prepared(image=image_bs, sigma=sigma, mask=mask, centre=centre, geom=geom, back=back,
-                    scales=scales, flags=flags, target=target, star_xy=star_xy)
+                    scales=scales, flags=flags, target=target, star_xy=star_xy,
+                    mask_parts={"segments": segments_only, "companions": companions, "stars": stars})
 
 
 # ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-# config/config.yaml --- single source of truth for every parameter.
+﻿# config/config.yaml --- single source of truth for every parameter.
 #
 # RULES (see docs/methods.md)
 #   * No magic numbers in code. Every tunable lives here.
@@ -137,12 +137,15 @@ preprocessing:
     deblend_nlevels: 32             # deblending of the target footprint, used only to find merged companions
     deblend_contrast: 0.005
     companion_contrast_min: 5.0     # a deblended child is masked when its peak exceeds 5x the target's median at the same radius
+    companion_core_contrast: 3.0    # mask only the child pixels 3x brighter than the disk at their radius; HII regions and arms are within 2-3x (RD35)
     n_dilate_px: 3                  # dilation of non-target segments, about one PSF FWHM
     gaia:
       enabled: true                 # mask foreground stars projected on the disk. Set during: preprocessing
       search_radius_factor: 1.0     # search the whole stamp: radius = half-diagonal of the stamp
       parallax_over_error_min: 3.0  # treat a Gaia source as a star above this. Set during: preprocessing
       pm_significance_min: 5.0      # proper-motion significance. Set during: preprocessing
+      in_disk_parallax_over_error_min: 5.0   # inside the target footprint, parallax alone proves a star only above 5 sigma (RD35)
+      in_disk_contrast_min: 3.0     # otherwise a Gaia source on the disk must also stand 3x above the disk at its radius (RD35)
       star_mask_radius_mode: "psf_scaled"   # r = k_fwhm * FWHM * 10^(0.2 (G_ref - G)), floored and capped
       star_mask_k_fwhm: 1.5
       star_mask_g_ref: 18.0
@@ -213,7 +216,7 @@ fourier:
 # validation --- synthetic tests and Monte Carlo errors
 # --------------------------------------------------------------------------
 validation:
-  n_synthetic: "PLACEHOLDER"        # mock galaxies per test grid. Set during: validation
+  n_synthetic: 40                   # mock galaxies per grid point (scripts/run_validation.py)
   synthetic_seed: 20261208          # Set during: project setup
   psf_fwhm_arcsec: "PLACEHOLDER"    # PSF used in mocks; take the real distribution from Field. Set during: validation
   recovery_tolerance_a1: "PLACEHOLDER"      # pass/fail tolerance on recovered a_1. Set during: validation
@@ -231,12 +234,12 @@ validation:
 # --------------------------------------------------------------------------
 stats:
   n_bootstrap: 5000                 # at least 5000 galaxy resamples. Set during: statistical analysis
-  n_permutations: "PLACEHOLDER"     # for the permutation p-values. Set during: statistical analysis
+  n_permutations: 5000              # for the permutation p-values (RD33)
   bootstrap_perturbs_measurements: true     # resample galaxies AND perturb within errors. Set during: statistical analysis
   ci_level: 0.68                    # report a 68 per cent interval unless stated otherwise. Set during: statistical analysis
-  alpha: "PLACEHOLDER"              # significance level. Set during: statistical analysis
-  multiple_comparison_correction: "PLACEHOLDER"     # the analysis plan fixes the test list. Set during: research design / statistical analysis
+  alpha: 0.05                       # significance level, fixed before any correlation (RD33)
+  multiple_comparison_correction: "benjamini_hochberg"     # across the five primary tests H1-H5 (RD33)
   matching:
     variables: ["log_mstar", "z", "q"]      # mass-matched controls. Set during: statistical analysis
-    caliper: "PLACEHOLDER"          # nearest-neighbour caliper. Set during: statistical analysis
+    caliper: 0.25                   # in standardised units (each variable divided by its sample std)
   random_seed: 20261208             # Set during: project setup
