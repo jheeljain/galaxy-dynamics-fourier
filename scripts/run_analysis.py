@@ -24,6 +24,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 import numpy as np
 import pandas as pd
 from scipy import stats as st
@@ -472,6 +473,8 @@ def figures(df, a, rnd, run):
         ax[k].plot(grid, med, "C0-")
         ax[k].axvspan(1, np.median(rnd.r90_px / rnd.r50_px), color="C2", alpha=0.08)
         ax[k].set_xscale("log"); ax[k].set_xlabel(r"$R/R_{50}$")
+        ax[k].set_xticks([0.3, 0.5, 1, 2, 3]); ax[k].set_xticklabels(["0.3", "0.5", "1", "2", "3"])
+        ax[k].xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
         ax[k].set_ylabel(r"$A_1/A_0$" if k == 0 else r"$A_2/A_0$")
         nvalid = np.sum(np.isfinite(stack), axis=0)
         np.savetxt(TAB / f"stacked_profile_{col}.csv",
@@ -483,7 +486,7 @@ def figures(df, a, rnd, run):
     # Fig: H3 and H5 scatter
     fig, ax = plt.subplots(1, 3, figsize=(13, 4))
     enr = a[a.enriched.astype(bool)]
-    ax[0].scatter(rnd.p_merger_marg, rnd.A1_R50R90, s=6, color="0.3", label="random 500")
+    ax[0].scatter(rnd.p_merger_marg, rnd.A1_R50R90, s=6, color="0.3", label=f"random (N={len(rnd)})")
     ax[0].scatter(enr.p_merger_marg, enr.A1_R50R90, s=14, color="C3", marker="^", label="merger-enriched")
     ax[0].set_xlabel("GZ2 merger vote fraction (marginal)"); ax[0].set_ylabel(r"$\langle A_1/A_0\rangle$")
     ax[0].set_yscale("log"); ax[0].legend(fontsize=8)
@@ -527,6 +530,9 @@ def figures(df, a, rnd, run):
         axis.set_yscale("log"); axis.set_xlabel(lab)
         if var in ("resolution_S", "snr_R50R90"):
             axis.set_xscale("log")
+        if var == "resolution_S":
+            axis.set_xticks([5, 10, 20, 40]); axis.set_xticklabels(["5", "10", "20", "40"])
+            axis.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
     ax[0].set_ylabel(r"$\langle A_1/A_0\rangle$"); ax[0].legend(fontsize=8)
     fig.tight_layout(); fig.savefig(FIG / "systematics_real.png", dpi=150); plt.close(fig)
 

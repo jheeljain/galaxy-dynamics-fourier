@@ -409,3 +409,29 @@ run, and the entry must name the script or table it came from.
 - The bar result depends on deprojection; unbarred galaxies are more inclined.
 - `results/figures/stage500/` holds diagnostics from before the mask fix and is
   not part of the record.
+## 2026-12-05 — Sample enlarged to 3,025 galaxies
+
+**Done.** Drew a larger random sample (stage5000: the 525 galaxies of stage500
+followed by 4,500 random draws) and analysed its first 3,025 rows (stage3000),
+so the sample stays random and nested. Added a spectroscopic close-pair test
+(Ellison et al. 2008 criteria), synthetic amplitude recovery, bootstrap
+intervals on every headline number, and the S/N-split test for H5. The
+502-galaxy results are kept in `results/snapshot_stage500/` as a fallback.
+
+**Found (2,885 random galaxies; `results/tables/hypotheses.csv`, `analysis_numbers.csv`).**
+- 96.7% (96.4–97.1%) of disks are above their own null; median <A1/A0> 0.120.
+- Null-corrected gradient +0.084, positive in 76% of disks.
+- Merger vote: partial rho = +0.23 (0.21–0.24). The 50 matched strong mergers
+  are more lopsided by +0.081 (p = 2e-5), significant now.
+- Spectroscopic pairs (273): partial rho = +0.063 (p = 0.002); within 30 kpc
+  (45) +0.060 (p = 4e-4).
+- Bars: AUC 0.87; 0.52 without deprojection; 0.82 SDSS geometry; 0.84 masks removed.
+- Surface density: partial rho = -0.47; -0.51 in the high-S/N half, -0.41 in
+  the low-S/N half.
+
+**Open issues / uncertain.**
+- Measurement-perturbed bootstrap intervals can sit below the point estimate
+  (bar AUC 0.87 vs 0.84–0.86); explained in the paper.
+- S/N and surface density remain collinear (rho = 0.79).
+- Contact sheet of 30 galaxies sent for a visual check; masks on knots inside
+  a few disks to be confirmed.

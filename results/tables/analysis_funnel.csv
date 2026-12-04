@@ -1,6 +1,6 @@
 stage,n_remaining,n_removed
-measured sample,525,
-pipeline_failed,525,0
-too_few_valid_annuli,523,2
-low_snr,523,0
-too_inclined_measured,502,21
+measured sample,3025,
+pipeline_failed,3025,0
+too_few_valid_annuli,3016,9
+low_snr,3016,0
+too_inclined_measured,2906,110
