@@ -1,4 +1,4 @@
-﻿# config/config.yaml --- single source of truth for every parameter.
+# config/config.yaml --- single source of truth for every parameter.
 #
 # RULES (see docs/methods.md)
 #   * No magic numbers in code. Every tunable lives here.
@@ -48,6 +48,7 @@ sdss:
   download_timeout_s: 60            # Set during: image acquisition
   download_retries: 4               # retries with exponential backoff. Set during: image acquisition
   download_backoff_s: 2.0           # base of the exponential backoff. Set during: image acquisition
+  download_workers: 4               # parallel frame downloads; the server answers each slowly (~1 min per frame in Dec 2026), and 4 stay far below max_requests_per_second. Set during: 5,000-galaxy run
   min_free_disk_gb: 5.0             # abort any bulk download below this. Set during: project setup
 
 # --------------------------------------------------------------------------

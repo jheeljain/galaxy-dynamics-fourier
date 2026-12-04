@@ -99,7 +99,7 @@ def main(sample_path: str) -> None:
 
 
 def _fetch_all(todo, one, results, band, cfg, t_start) -> None:
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=cfg.get("sdss.download_workers")) as pool:
         futures = {pool.submit(one, row): row for row in todo.itertuples(index=False)}
         for i, fut in enumerate(as_completed(futures), 1):
             row = futures[fut]
