@@ -72,8 +72,7 @@ The pipeline is frozen at the git tag `v1.0-pipeline` once the pilot has been
 inspected. After that, no measurement definition changes without a recorded
 decision, so results cannot be tuned after the fact.
 
-## Ground rules
-
+## Ground ruless
 - No invented data, numbers, column names, file names, URLs or citations.
 - Every number in any document, figure or caption comes from code in this repo
   that has actually run, and names the script or table it came from.

@@ -1,0 +1,240 @@
+% GEDS-II paper, IEEE two-column conference format.
+% Compile with pdflatex (for example on Overleaf); figures are in figures/.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{textcomp}
+\usepackage{cite}
+\graphicspath{{figures/}}
+
+\newcommand{\aone}{\ensuremath{\langle A_1/A_0\rangle}}
+\newcommand{\Rf}{\ensuremath{R_{50}}}
+\newcommand{\Rn}{\ensuremath{R_{90}}}
+\newcommand{\Ss}{\ensuremath{\Sigma_*}}
+
+\begin{document}
+
+\title{Quantifying Non-Axisymmetric Structures in Disk Galaxies:\\
+A Computational Probe of Dynamical Evolution}
+
+\author{\IEEEauthorblockN{Jheel Jain}
+\IEEEauthorblockA{\textit{Department of CINTEL} \\
+\textit{SRM Institute of Science and Technology}\\
+Kattankulathur, Chennai, India \\
+jheel24jain@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+Lopsidedness (the $m=1$ mode) and bars and two-armed spirals ($m=2$) are the main departures from axisymmetry in disk galaxies, and they trace how disks evolve. We measure both modes by azimuthal Fourier decomposition of SDSS DR17 $i$-band images of 3,025 Galaxy Zoo~2 disk galaxies at $0.01\le z\le0.05$. The pipeline centres on the nucleus, deprojects with outer-disk isophotes, and masks Gaia stars and overlapping companions. It was validated on synthetic galaxies, and each galaxy is compared with an empirical null built from 100 symmetric mocks of itself. In the 2,885-galaxy random sample, 96.7\% (68\% bootstrap interval 96.4--97.1\%) of disks have \aone\ over \Rf--\Rn\ above their own null; the median is 0.120 (0.118--0.121), 4.1 times the noise floor. $A_1/A_0$ rises outward, from 0.03 at $0.3\,\Rf$ to 0.17 near \Rn. Lopsidedness correlates with the Galaxy Zoo merger vote (partial $\rho=+0.23$), and strong mergers are more lopsided than matched controls by $+0.08$. Spectroscopic close pairs, a tracer independent of the images, show a smaller but significant effect (partial $\rho=+0.06$, $p=0.002$). Lopsidedness is strongest in disks of low stellar surface density (partial $\rho=-0.47$), in both halves of the S/N distribution. Deprojected $A_2$ identifies Galaxy Zoo bars with ROC AUC $=0.87$; without deprojection the separation vanishes (AUC $=0.52$). All results survive replacing the fitted geometry with SDSS's and removing every on-disk mask.
+\end{abstract}
+
+\begin{IEEEkeywords}
+galaxies: spiral, galaxies: structure, lopsidedness, bars, Fourier decomposition, Galaxy Zoo, SDSS
+\end{IEEEkeywords}
+
+\section{Introduction}
+Disk galaxies are rarely axisymmetric. Two departures dominate their optical and near-infrared light. The first is lopsidedness, an $m=1$ distortion in which one half of the disk is brighter or more extended than the other. It is common: in the near-infrared sample of Rix \& Zaritsky~\cite{rix1995}, 30\% of face-on spirals have an $m=1$ amplitude above 0.20 at 2.5 disk scale lengths (as summarised in~\cite{jog2009}). The second is the $m=2$ family of bars and two-armed spirals, which redistribute angular momentum and drive secular evolution~\cite{athanassoula2002,diazgarcia2016}.
+
+The origin of lopsidedness is still debated. Tidal interactions and minor mergers, asymmetric gas accretion, and an off-centred or lopsided dark halo have all been proposed, and each predicts a different link between the asymmetry and the rest of the galaxy~\cite{bournaud2005,jog2009,ghosh2022}. A direct test is to measure, in a large and homogeneously measured sample, how the $m=1$ and $m=2$ modes depend on radius, on visual morphology and on structural properties.
+
+The standard measurement is an azimuthal Fourier decomposition of the surface brightness in concentric annuli, introduced for face-on spirals in~\cite{rix1995}. Reichard et al.~\cite{reichard2008} applied it to 25,155 SDSS galaxies and found lopsidedness strongest at low stellar surface mass density, low concentration and low mass; Zaritsky et al.~\cite{zaritsky2013} found the same trends at 3.6\,\textmu m. Galaxy Zoo~2 (GZ2)~\cite{willett2013,hart2016} provides debiased vote fractions for bars, spiral-arm number and disturbed or merging morphology for the same SDSS galaxies, which makes a direct comparison between Fourier modes and visual classifications possible.
+
+The measurement is easy to describe and easy to get wrong. A centre off by one pixel manufactures an $m=1$ amplitude as large as the signal; a residual sky gradient does the same in the faint outer disk; and an amplitude built from squared coefficients is biased high by noise. This paper therefore treats the systematics as part of the result. We test five hypotheses fixed in a dated analysis plan before any galaxy was measured, and report the noise, inclination, resolution and contamination systematics alongside them.
+
+\section{Data and Sample}
+\textbf{Morphology and catalogues.} GZ2 debiased vote fractions come from the Hart et al.~\cite{hart2016} catalogue, joined to SDSS DR17~\cite{abdurrouf2022} through the Willett et al.~\cite{willett2013} \texttt{zoo2MainSpecz} table. Stellar masses and photometry come from the DR17 \texttt{galSpecExtra}, \texttt{PhotoObj}, \texttt{SpecObj} and \texttt{Field} tables. The joined catalogue has 54,219 galaxies.
+
+\textbf{Selection.} Table~\ref{tab:cuts} lists the cuts. The axis-ratio cut corresponds to $i\le60.8^\circ$ for an intrinsic flattening $q_0=0.124$~\cite{favaro2024} and matches the cut used for GZ2 bar classifications~\cite{masters2011}. From the 8,828 galaxies we first drew a random sample of 500 with a fixed seed. Only 5 have a merger vote above 0.3, so we added 25 such galaxies as a separately flagged enriched set. We then extended the random sample with a second random draw and analyse the first 3,000 random galaxies in draw order, so the sample stays random and contains the first 500. With the enriched set this gives 3,025 galaxies. Population statistics use the random galaxies only.
+
+\begin{table}[t]
+\caption{Sample selection}
+\label{tab:cuts}
+\centering
+\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Cut & Galaxies left \\
+\midrule
+GZ2 $\times$ SDSS DR17 catalogue & 54,219 \\
+$\ge20$ votes on the edge-on question & 22,005 \\
+Debiased ``features or disk'' $\ge0.43$ & 21,861 \\
+``Not edge-on'' $\ge0.715$ & 17,046 \\
+$\ge20$ votes on the bar question & 16,081 \\
+$0.01\le z\le0.05$ & 12,440 \\
+Resolution $S=2\Rf/\mathrm{FWHM}\ge4$ & 12,394 \\
+Axis ratio $b/a\ge0.5$ ($i\le60.8^\circ$) & 9,855 \\
+No SATUR\_CENTER, NOPETRO or EDGE flag & 8,828 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Imaging.} We use SDSS DR17 $i$-band corrected frames; the $i$ band traces the older stellar population and is less affected by dust and young clusters than $r$. Each cutout is three times the Petrosian \Rn\ on a side (at least 151\,px). The per-pixel uncertainty map is rebuilt from the frame's calibration vector, sky image, gain and dark variance. The WCS pixel scale is $0.396''$ to within 0.04\% for every frame. The 3,046 cutouts take 1.2\,GB, and the whole analysis runs on a laptop.
+
+\textbf{Analysis sample.} All 3,025 galaxies were processed without a pipeline failure. Nine have too few valid annuli between \Rf\ and \Rn, and 110 turn out more inclined than $60.8^\circ$ once their axis ratio is measured from the image. That leaves 2,906 galaxies: 2,885 random and 21 enriched. Across the random sample (5th/50th/95th percentiles) $z$ is 0.019/0.034/0.048, $\log M_*/M_\odot$ is 9.1/10.1/10.9, $S$ is 5.5/9.7/19 and $q$ is 0.54/0.75/0.93. The selection favours large, blue, low-concentration disks, the population in which lopsidedness is known to be strongest~\cite{reichard2008}.
+
+\section{Method}
+\textbf{Background and masks.} A residual sky plane is fitted to sigma-clipped pixels outside an ellipse around the galaxy and subtracted. Other sources come from segmentation of the smoothed image at $1.5\sigma$ and are masked after a 3\,px dilation. Light from a neighbour merged into the galaxy's segment is found by deblending its footprint: a child counts as an intruder when its peak exceeds 5 times the galaxy's median brightness at the same elliptical radius (spiral arms and H\,\textsc{ii} regions stay within a factor of 2--3). For an intruder on the disk only the pixels at least 3 times brighter than the disk at their radius are masked. Foreground stars come from Gaia DR3~\cite{gaia2023}: a source is a star if its parallax exceeds $3\sigma$ or its proper motion $5\sigma$. Because bright knots can be given spurious proper motions, a Gaia source on the disk counts as a star only with parallax above $5\sigma$ or a clear brightness excess. These on-disk rules were fixed after a visual check of the pilot and before any correlation was computed.
+
+\textbf{Centre and geometry.} The centre is the nucleus: the brightest smoothed pixel refined by an iterated Gaussian-windowed first moment, never the flux-weighted centroid, which removes $m=1$ by construction. The position angle and axis ratio $q$ come from the outer disk, 0.6--1.2\,\Rn, where bars distort the isophotes least: within isophote bands, $1/r^2$ is fitted as $A-B\cos2(\psi-\theta)$, which for elliptical isophotes gives $B/A=(1-q^2)/(1+q^2)$ and is not biased by masked sectors. The disk is deprojected by dividing the minor-axis coordinate by $q$, and $\cos^2 i=(q^2-q_0^2)/(1-q_0^2)$.
+
+\textbf{Fourier decomposition.} In each deprojected annulus we fit, by weighted linear least squares on unmasked pixels,
+\begin{equation}
+I(R,\phi)=A_0(R)+\sum_{m=1}^{4}A_m(R)\cos m\left[\phi-\phi_m(R)\right].
+\end{equation}
+The normalised amplitude $a_m=A_m/A_0$ is one-sided: $I=I_0(1+\epsilon\cos\phi)$ gives $a_1=\epsilon$. Annuli run from 1 PSF FWHM to 1.5\,\Rn\ with width $\max(1.5\,\mathrm{px},0.1R)$, and need $\ge30$ pixels, $\ge75\%$ azimuthal coverage, no gap above $90^\circ$ and $A_0/\sigma(A_0)\ge10$. A galaxy needs $\ge60\%$ valid annuli in \Rf--\Rn\ and S/N $\ge30$. The primary statistic is \aone, the mean over \Rf--\Rn\ with equal weight in $\ln R$~\cite{reichard2008}; the radial trend is $d(A_1/A_0)/d\ln R$ over the same range; the bar statistic is $A_{2,\max}$, the largest $A_2/A_0$ inside \Rn~\cite{diazgarcia2016}.
+
+\textbf{Uncertainties and the empirical null.} Each galaxy is remeasured in 50 Monte Carlo realisations that perturb the pixels and redraw centre, geometry and background. Because $A_1$ is positive-definite, noise biases it upward; analytic corrections fail on our mocks (the correction of~\cite{reichard2008} removes only 2--8\% of the bias). Instead every galaxy gets its own null: 100 perfectly symmetric mocks built from its own $A_0(R)$, noise map, mask and geometry, measured by the same code. A galaxy is detected if \aone\ exceeds the 95th percentile of its null.
+
+\textbf{Statistics.} Correlations are Spearman or partial Spearman, with redshift, $S$, $q$ and S/N as controls (plus nearest-neighbour separation for H3). Each has a bootstrap 68\% interval that also perturbs every measurement within its error, and a permutation $p$-value. Because the perturbation adds noise it dilutes the statistic, so for the strongest effects the interval can sit slightly below the value on the unperturbed data (the bar AUC is an example). One primary $p$-value per hypothesis is corrected with Benjamini--Hochberg at $\alpha=0.05$.
+
+\section{Validation on Synthetic Galaxies}
+Synthetic exponential disks are matched to the median galaxy ($h=9.1$\,px, $\Rf=14.2$\,px, $\Rn=32.0$\,px, FWHM $=2.9$\,px, S/N $=199$; Fig.~\ref{fig:val}).
+\textbf{Centring:} the spurious $A_1/A_0=2I_1(\delta/h)/I_0(\delta/h)$ from an offset $\delta$ is reproduced to within 0.003, and the nucleus is recovered to 0.10\,px (median).
+\textbf{Noise:} the null's false-positive rate is 5\% at S/N $=50$--200; an injected $a_1=0.05$ is detected in 20 of 20 mocks.
+\textbf{Inclination:} \aone\ is recovered within 0.014 of the injected 0.08 for every $q$ from 1.0 to 0.3, while without deprojection $A_2/A_0$ grows to 1.05 at $q=0.5$ against a true 0.10.
+\textbf{Contamination:} an unmasked star with 2\% of the disk flux adds 0.06 to \aone; with a correct mask the error is below 0.002.
+\textbf{Amplitude recovery:} for injected $a_1\ge0.05$ with a tapered bar of any strength, the recovered \aone\ lies within 0.009 of the truth, and the floor at $a_1=0$ is 0.030, the same as the empirical null. $A_{2,\max}$ is monotonic in the injected bar but reads 15--18\% low, which does not affect the ranking used by the AUC.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.32\textwidth]{val_centring.png}\hfill
+\includegraphics[width=0.32\textwidth]{val_noise.png}\hfill
+\includegraphics[width=0.32\textwidth]{val_inclination.png}\\[2pt]
+\includegraphics[width=0.32\textwidth]{val_contamination.png}\hspace{0.02\textwidth}
+\includegraphics[width=0.32\textwidth]{val_recovery.png}
+\caption{Validation on synthetic galaxies. (a) Spurious $A_1$ from a centring error against the Bessel-function prediction. (b) Noise bias and the null's detection rate against S/N. (c) Recovery of $A_1$ and $A_2$ against axis ratio through the full geometry chain. (d) Stars and companions, unmasked and masked. (e) Recovered \aone\ and $A_{2,\max}$ against injected $a_1$ and bar $a_2$.}
+\label{fig:val}
+\end{figure*}
+
+\section{Results}
+All five hypotheses are supported in the 2,885-galaxy random sample, and all five primary tests stay significant after the Benjamini--Hochberg correction (every $q\le2\times10^{-4}$, the permutation floor; Table~\ref{tab:res}).
+
+\begin{table}[t]
+\caption{Primary tests (2,885 random galaxies)}
+\label{tab:res}
+\centering
+\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+& Primary test & Result & 68\% int. \\
+\midrule
+H1 & Fraction above own null & 96.7\% & 96.4--97.1\% \\
+H2 & Median null-corrected gradient & $+0.084$ & 0.080--0.087 \\
+H3 & Partial $\rho$, $A_1$ vs merger vote & $+0.23$ & 0.21--0.24 \\
+H4 & AUC of $A_{2,\max}$, barred vs unbarred & 0.87 & 0.84--0.86 \\
+H5 & Partial $\rho$, $A_1$ vs $\log\Ss$ & $-0.47$ & $-0.48$ to $-0.45$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{H1: lopsidedness is measurable in nearly every disk}
+Of the 2,885 random galaxies, 2,791 (96.7\%, 96.4--97.1\%) have \aone\ above the 95th percentile of their own null, against 5\% expected without lopsidedness (Fig.~\ref{fig:h1}). The median \aone\ is 0.120 (0.118--0.121; interquartile range 0.105). The median of the galaxies' nulls is 0.027, so the typical disk is 4.1 times its noise floor. 61\% of disks have \aone\ $>0.1$ and 21\% have \aone\ $>0.2$. The median does not depend on resolution: 0.110, 0.125 and 0.120 for $S=4$--7, 7--10 and 10--40. Over 1.5--2.5 scale lengths the median is 0.096, and 14\% of disks exceed 0.2; Rix \& Zaritsky~\cite{rix1995} found 30\% above 0.20 at 2.5 scale lengths in $K'$, measured at the edge of that range, in a different band and sample. The null contains noise and measurement error only, not the clumpy structure of a real disk: H1 shows that $A_1$ is measured well above the observational floor, not that every disk is dynamically lopsided.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{h1_a1_vs_null.png}
+\caption{H1: measured \aone\ against each galaxy's own null (95th percentile), coloured by S/N.}
+\label{fig:h1}
+\end{figure}
+
+\subsection{H2: lopsidedness grows with radius}
+The stacked median profile rises steadily out to \Rn\ (Fig.~\ref{fig:h2}): $A_1/A_0$ is 0.033 at $0.3\,\Rf$, 0.075 at \Rf, 0.111 at $1.5\,\Rf$, 0.157 at $2\,\Rf$ and 0.172 at $2.2\,\Rf$, close to \Rn. The null-corrected gradient has a median of $+0.084$ (0.080--0.087) and is positive in 76\% (75--77\%) of disks (Wilcoxon $p\approx10^{-214}$). Because each galaxy's null gradient (median 0.023) is removed, the rise is not an effect of the falling outer S/N. The stacked $m=2$ profile peaks at $A_2/A_0\approx0.18$ near $0.9\,\Rf$, where bars sit, and falls to 0.14 at $2\,\Rf$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{h2_stacked_profiles.png}
+\caption{H2: stacked median profiles of $A_1/A_0$ (left) and $A_2/A_0$ (right) against $R/\Rf$, with the interquartile range. The shaded band marks \Rf--\Rn.}
+\label{fig:h2}
+\end{figure}
+
+\subsection{H3: $A_1$ agrees with what volunteers see as disturbed}
+After the controls, \aone\ correlates with the GZ2 merger vote with $\rho=+0.23$ (0.21--0.24, $n=2{,}885$; Fig.~\ref{fig:h3h5}). With the enriched galaxies included $\rho=+0.24$; with the ``disturbed'' vote $\rho=+0.41$. The neighbour separation correlates with the merger vote ($\rho=-0.16$) but only marginally with $A_1$ ($\rho=-0.04$), so projected neighbours do not drive the result. The 50 strong mergers (vote $>0.3$) matched to controls in mass, redshift and inclination are more lopsided by $+0.081$ (0.060--0.111, $p=2\times10^{-5}$).
+
+This test is partly circular: volunteers vote ``merger'' partly because a galaxy looks asymmetric. We therefore used a tracer that does not look at the image: spectroscopic close pairs, a companion within 80\,kpc projected and 500\,km\,s$^{-1}$ with a luminosity ratio within a factor of 10~\cite{ellison2008}. 273 of the 2,885 disks have such a companion. Their median \aone\ is 0.127 against 0.119 for the rest ($+0.009$, one-sided Mann--Whitney $p=0.029$); after the controls, partial $\rho=+0.063$ (0.040--0.080, $p=0.002$). The 45 disks with a companion within 30\,kpc are more lopsided by $+0.060$ ($p=4\times10^{-4}$). The effect is small but significant and largest for the closest companions, as expected if tides drive it. It is probably an underestimate: SDSS fibres cannot be placed closer than $55''$, so close pairs are under-counted.
+
+\subsection{H4: $A_2$ recovers Galaxy Zoo bars}
+The deprojected $A_{2,\max}$ separates galaxies voted barred ($p_\mathrm{bar}\ge0.5$, $N=952$) from unbarred ($p_\mathrm{bar}\le0.2$, $N=1{,}191$) with ROC AUC $=0.87$ (0.84--0.86; Fig.~\ref{fig:h4}). The median $A_{2,\max}$ is 0.41 for barred and 0.22 for unbarred galaxies, and $A_{2,\max}$ rises with the bar vote (partial $\rho=+0.59$). Among clear spirals, $A_2/A_0$ over \Rf--\Rn\ rises with the ``two arms'' vote (partial $\rho=+0.55$, $n=2{,}329$). Without deprojection the AUC is 0.52, no better than chance: the unbarred galaxies are on average more inclined (median $q$ 0.74 against 0.77), and projection alone gives an inclined disk a large $m=2$. Lopsidedness and bar strength are unrelated (partial $\rho=+0.02$, $p=0.22$), as found at 3.6\,\textmu m~\cite{zaritsky2013}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{h4_bars.png}
+\caption{H4: $A_{2,\max}$ for GZ2 barred and unbarred galaxies (left) and against $p_\mathrm{bar}$ (right).}
+\label{fig:h4}
+\end{figure}
+
+\subsection{H5: lopsidedness is strongest in low-density disks}
+\aone\ falls with stellar surface mass density, partial $\rho=-0.47$ (Fig.~\ref{fig:h3h5}c). Across $\log\Ss\approx7.3$--8.9\,$M_\odot\,\mathrm{kpc}^{-2}$ (5th to 95th percentile) the median in deciles of \Ss\ falls from 0.20 to 0.06. It also falls with stellar mass (partial $\rho=-0.46$) and concentration ($-0.21$), the same ordering as in~\cite{reichard2008}. S/N and \Ss\ are strongly correlated ($\rho=0.79$), and \aone\ also falls with S/N ($\rho=-0.40$). The trend with \Ss\ is not a noise artefact: it survives controlling for S/N ($-0.47$), holds for the null-subtracted amplitude ($-0.48$), and holds in each half of the S/N distribution, more strongly where the noise bias is negligible: $\rho=-0.51$ ($n=1{,}443$) in the high-S/N half and $-0.41$ ($n=1{,}442$) in the low half. The two variables cannot be separated completely with this sample.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.75\textwidth]{h3_h5_scatter.png}\\
+\includegraphics[width=0.75\textwidth]{systematics_real.png}
+\caption{Top: \aone\ against the merger vote (a), the nearest-neighbour separation (b) and $\log\Ss$ (c). Bottom (d): \aone\ against resolution $S$, axis ratio $q$ and S/N, with binned medians and each galaxy's null median.}
+\label{fig:h3h5}
+\end{figure*}
+
+\section{Systematics}
+\textbf{Observing conditions.} \aone\ shows no trend with resolution ($\rho=+0.017$, $p=0.36$), residual sky gradient ($-0.014$), redshift ($-0.005$) or off-frame fraction ($-0.026$), and a negligible one with PSF width ($-0.05$). Its weak trends with $q$ ($+0.12$) and centre uncertainty ($+0.14$) are the size expected from the validation, and both are controls (Fig.~\ref{fig:h3h5}d).
+
+\textbf{Geometry.} We remeasured every galaxy with the SDSS exponential-fit geometry. The median position-angle difference is $6.3^\circ$; \aone\ changes by a median of $-0.001$ (16--84\% range $-0.014$ to $+0.010$), and 284 of 3,013 galaxies move by more than 0.03.
+
+\textbf{Masking.} Removing every masked patch on the disk changes \aone\ by a median of zero; 248 of 3,016 galaxies change by more than 0.02. Table~\ref{tab:rob} shows that no primary result depends on these choices.
+
+\begin{table}[t]
+\caption{Robustness of the primary tests}
+\label{tab:rob}
+\centering
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Test & Baseline & SDSS geom. & No disk masks \\
+\midrule
+H3 partial $\rho$ & $+0.23$ & $+0.22$ & $+0.26$ \\
+H4 AUC & 0.87 & 0.82 & 0.84 \\
+H5 partial $\rho$ & $-0.47$ & $-0.49$ & $-0.45$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion}
+Lopsidedness is measurable in essentially every disk in the sample. It grows outward, is stronger where the disk is diffuse and of low mass, goes with a disturbed appearance, and is unrelated to bar strength. The density dependence is what one expects if a given push (a tidal encounter, a minor merger or asymmetric gas accretion) distorts a self-gravitating disk more easily when the disk is less dense; a lopsided or off-centre halo would also affect diffuse, dark-matter-dominated disks most~\cite{jog2009}. The outward rise is expected in all of these pictures, because the outer disk is the least self-bound part. The agreement with merger votes, and the significant excess in spectroscopic pairs, largest within 30\,kpc, are consistent with an interaction origin for part of the lopsidedness~\cite{bournaud2005,ghosh2022}. This is not proof: the vote is partly circular, the pair effect is small and diluted by fibre collisions, and ranking the scenarios needs kinematics or H\,\textsc{i}. For $m=2$, a pipeline that deprojects reproduces the visual bar classifications well; not deprojecting removes the bar signal entirely.
+
+\textbf{Limitations.} The null is a noise-and-measurement null, so H1 measures detectability, not dynamical lopsidedness. GZ2 labels are probabilistic, not ground truth. The strong-merger tail is small (59 galaxies, 50 matched), and the pair sample (273, 45 within 30\,kpc) is incomplete below $55''$. Measurements are in the $i$ band only. Disk-wide $m=2$ is partly absorbed into the fitted axis ratio, so $A_{2,\max}$ is a bar measure. The mocks are infinitely thin.
+
+\textbf{Future work.} Gaia DR4, based on 66 months of observations, will give more precise positions and parallaxes than DR3 and so better masking of foreground stars.
+
+\section{Conclusion}
+We measured the $m=1$ and $m=2$ Fourier modes of 3,025 GZ2 disk galaxies in SDSS $i$-band images with a validated pipeline and a per-galaxy symmetric null. (1) Lopsidedness is measurable above the floor in 97\% of disks; the median \aone\ over \Rf--\Rn\ is 0.12. (2) $A_1/A_0$ rises outward from 0.03 at $0.3\,\Rf$ to 0.17 near \Rn. (3) $A_1$ agrees with what volunteers see as merging or disturbed ($\rho=+0.23$), strong mergers are more lopsided than matched controls, and spectroscopic close pairs show a smaller but significant excess ($p=0.002$), largest within 30\,kpc. (4) Deprojected $A_2$ identifies GZ2 bars with AUC $=0.87$; without deprojection the separation disappears. (5) Lopsidedness is strongest in low-surface-density, low-mass, low-concentration disks (partial $\rho=-0.47$ with \Ss), confirming~\cite{reichard2008} with a deprojected, null-calibrated measurement. All results survive replacing our geometry with SDSS's and removing every on-disk mask.
+
+\section*{Acknowledgment}
+This work uses public data from the Sloan Digital Sky Survey (SDSS DR17), Galaxy Zoo~2 and the European Space Agency mission Gaia (DR3). We thank the Galaxy Zoo volunteers whose classifications made this comparison possible.
+% Before submission, append the official acknowledgement texts:
+% SDSS:  https://www.sdss4.org/collaboration/citing-sdss/
+% Gaia:  https://www.cosmos.esa.int/web/gaia-users/credits
+% Galaxy Zoo: https://data.galaxyzoo.org/
+
+\begin{thebibliography}{00}
+\bibitem{rix1995} H.-W. Rix and D. Zaritsky, ``Nonaxisymmetric structures in the stellar disks of galaxies,'' \textit{ApJ}, vol. 447, p. 82, 1995.
+\bibitem{jog2009} C. J. Jog and F. Combes, ``Lopsided spiral galaxies,'' \textit{Phys. Rep.}, vol. 471, p. 75, 2009.
+\bibitem{athanassoula2002} E. Athanassoula and A. Misiriotis, ``Morphology, photometry and kinematics of N-body bars. I. Three models with different halo central concentrations,'' \textit{MNRAS}, vol. 330, p. 35, 2002.
+\bibitem{diazgarcia2016} S. D\'iaz-Garc\'ia, H. Salo, E. Laurikainen, and M. Herrera-Endoqui, ``Characterization of galactic bars from 3.6\,\textmu m S$^4$G imaging,'' \textit{A\&A}, vol. 587, A160, 2016.
+\bibitem{bournaud2005} F. Bournaud, F. Combes, C. J. Jog, and I. Puerari, ``Lopsided spiral galaxies: evidence for gas accretion,'' \textit{A\&A}, vol. 438, p. 507, 2005.
+\bibitem{ghosh2022} S. Ghosh, K. Saha, C. J. Jog, F. Combes, and P. Di Matteo, ``Genesis of morpho-kinematic lopsidedness in minor merger of galaxies,'' \textit{MNRAS}, vol. 511, p. 5878, 2022.
+\bibitem{reichard2008} T. A. Reichard, T. M. Heckman, G. Rudnick, J. Brinchmann, and G. Kauffmann, ``The lopsidedness of present-day galaxies: results from the Sloan Digital Sky Survey,'' \textit{ApJ}, vol. 677, p. 186, 2008.
+\bibitem{zaritsky2013} D. Zaritsky \textit{et al.}, ``On the origin of lopsidedness in galaxies as determined from the Spitzer Survey of Stellar Structure in Galaxies (S$^4$G),'' \textit{ApJ}, vol. 772, p. 135, 2013.
+\bibitem{willett2013} K. W. Willett \textit{et al.}, ``Galaxy Zoo 2: detailed morphological classifications for 304,122 galaxies from the Sloan Digital Sky Survey,'' \textit{MNRAS}, vol. 435, p. 2835, 2013.
+\bibitem{hart2016} R. E. Hart \textit{et al.}, ``Galaxy Zoo: comparing the demographics of spiral arm number and a new method for correcting redshift bias,'' \textit{MNRAS}, vol. 461, p. 3663, 2016.
+\bibitem{abdurrouf2022} Abdurro'uf \textit{et al.}, ``The seventeenth data release of the Sloan Digital Sky Surveys,'' \textit{ApJS}, vol. 259, p. 35, 2022.
+\bibitem{favaro2024} J. Favaro, S. Courteau, S. Comer\'on, and C. Stone, ``The intrinsic flattening of galaxy disks,'' \textit{ApJ}, vol. 978, p. 63, 2024.
+\bibitem{masters2011} K. L. Masters \textit{et al.}, ``Galaxy Zoo: bars in disc galaxies,'' \textit{MNRAS}, vol. 411, p. 2026, 2011.
+\bibitem{gaia2023} Gaia Collaboration, A. Vallenari \textit{et al.}, ``Gaia Data Release 3: summary of the content and survey properties,'' \textit{A\&A}, vol. 674, A1, 2023.
+\bibitem{ellison2008} S. L. Ellison, D. R. Patton, L. Simard, and A. W. McConnachie, ``Galaxy pairs in the Sloan Digital Sky Survey. I.,'' \textit{AJ}, vol. 135, p. 1877, 2008.
+\end{thebibliography}
+
+\end{document}
